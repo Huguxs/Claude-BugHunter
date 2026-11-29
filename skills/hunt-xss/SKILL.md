@@ -2,7 +2,7 @@
 name: hunt-xss
 description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 175
 ---
 
 ## Autonomous Testing Priority
@@ -39,6 +39,11 @@ Your payload must appear in the response body with angle brackets UNESCAPED. `<s
 - **Blocked:** response is an error, or the reflected value is absent entirely
 
 **For stored XSS:** inject into a field that other pages display (comments, usernames, ticket titles). Then fetch the rendering page and check for unescaped payload. The payload executes when any user views that page — higher severity than reflected.
+
+**When a WAF/filter strips or blocks the `=` character specifically** (seen on filters that otherwise pass `<`, `>`, `/`, quotes — e.g. to block attribute assignment generically), script execution via `innerHTML` is still reachable on browsers with the right implementation quirk, per Masato Kinugawa's PortSwigger Research guest post "Achieving the impossible: XSS in innerHTML without equals" (18 Nov 2026, <https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals>):
+- Inject `<select><selectedcontent></selectedcontent><option><svg><script>...no-equals-payload...<\/script></option></select>` into the `innerHTML` sink. `<selectedcontent>` clones the markup of the selected `<option>` (the first one by default); on an affected browser (reported against pre-153 Chromium builds, and current Safari at time of writing) the clone doesn't carry the "already started" flag that normally blocks a script inserted via `innerHTML` from running — but only because the script is in the SVG namespace (`<svg><script>`), not the plain HTML namespace. Both the `<svg>` wrapper and `<selectedcontent>` are required; dropping either kills execution.
+- Write the no-`=` payload as a JS template literal (`` `...` ``) with the closing `</script>` tag escaped as `<\/script>`, avoiding `=` entirely for cases where the filter targets that character specifically (e.g. to stop attribute-based payloads) rather than angle brackets.
+- Treat this as a filter-bypass technique to try once a straight `<script>` canary is blocked but tags/brackets otherwise pass — confirm against the target's actual browser/engine, since the underlying quirk is browser-version-dependent and patched in current Chromium.
 
 ---
 
