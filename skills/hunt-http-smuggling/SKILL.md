@@ -2,7 +2,7 @@
 name: hunt-http-smuggling
 description: "Hunt HTTP request smuggling (CL.TE, TE.CL, H2.CL, H2.TE). Cause: front-end proxy and back-end server disagree on where one request ends and the next begins (Content-Length vs Transfer-Encoding header parsing inconsistency). CL.TE: front-end uses CL, back uses TE → smuggle by sending TE: chunked but with body that fits CL count. TE.CL: opposite. H2.CL: HTTP/2 downgrade, smuggle CL into HTTP/1.1 back-end. Detection tools: Burp HTTP Request Smuggler extension, smuggler.py, h2csmuggler. Confirm: time-delay technique (smuggled GET with 30s timeout) — if front-end returns slow on next victim request, smuggling works. Validate: cache poisoning chain (smuggle request that gets cached for victim), credential theft (smuggle X-Forwarded-For override that captures next user's cookies), bypass auth (smuggled internal-path request). Real paid examples from major CDN deployments. Use when hunting H1 paid programs running CDN+origin stacks, when targeting load balancer / WAF bypass."
 sources: hackerone_public, cve_database, portswigger_research, public_research
-report_count: 12
+report_count: 13
 ---
 
 ## 17. HTTP REQUEST SMUGGLING
@@ -74,6 +74,17 @@ Tools that send HTTP/2 raw frames (Burp Pro's HTTP Request Smuggler extension, `
 The highest-impact smuggling outcome needs no per-victim interaction. Instead of blindly poisoning the queue, smuggle a request aimed at a **back-end handler that echoes the full request** — a search endpoint that reflects headers, or a redirect that mirrors the request line. The next victim's headers (`Cookie`, `Authorization`, `X-Access-Token`) get attributed to your smuggled request, and the reflecting handler returns them **in a response you read**. Repeated on a busy keep-alive socket, this harvests live credentials from arbitrary users at scale — and it works even through a CDN (Akamai/Cloudflare) when the CDN↔origin hop desyncs. Chains to `hunt-ato`.
 
 ---
+
+### Low-value header injection → desync, via an open-redirect gadget
+
+An injectable header that looks too minor to report (e.g. a custom header derived from the path, or any point after the Host header in the upstream request) can still be the entry point for a full desync, generalised from Tom Stacey's PortSwigger Research post "Making header injection critical with one prompt" (4 Nov 2026, updated 11 Nov 2026, <https://portswigger.net/research/making-http-header-injection-critical-with-one-prompt>):
+
+1. **Locate where the injection lands upstream.** A header-injection point does not need to be the Host header itself — anything that ends up in a header positioned after Host in the request the backend parses is enough.
+2. **Fuzz request-splitting prefixes.** Send several smuggled-prefix variants with an embedded second request plus its own `Content-Length`, and diff response status codes across variants — a bare injection returning normally but a variant with an extra `Host` header returning 400 is the tell that the injected content reached the upstream parser.
+3. **Find a redirect gadget.** Crawl the target for any endpoint that trusts `Host`, `X-Forwarded-Host`, or an absolute URL when building a redirect.
+4. **Chain them.** Combine the validated splitting structure with the redirect gadget so the next client on the connection is redirected to an attacker-controlled domain — a safer, still-critical alternative to blind response-queue poisoning, and it still composes with cache poisoning for site-wide takeover.
+
+Signal to keep: 2–3 distinct status codes across prefix variants (parsing disagreement), confirmed only once the redirect reproduces across *separate* connections (not your own follow-up request — see the smuggling validation gate below).
 
 ## Related Skills & Chains
 
