@@ -2,7 +2,7 @@
 name: hunt-http-smuggling
 description: "Hunt HTTP request smuggling (CL.TE, TE.CL, H2.CL, H2.TE). Cause: front-end proxy and back-end server disagree on where one request ends and the next begins (Content-Length vs Transfer-Encoding header parsing inconsistency). CL.TE: front-end uses CL, back uses TE → smuggle by sending TE: chunked but with body that fits CL count. TE.CL: opposite. H2.CL: HTTP/2 downgrade, smuggle CL into HTTP/1.1 back-end. Detection tools: Burp HTTP Request Smuggler extension, smuggler.py, h2csmuggler. Confirm: time-delay technique (smuggled GET with 30s timeout) — if front-end returns slow on next victim request, smuggling works. Validate: cache poisoning chain (smuggle request that gets cached for victim), credential theft (smuggle X-Forwarded-For override that captures next user's cookies), bypass auth (smuggled internal-path request). Real paid examples from major CDN deployments. Use when hunting H1 paid programs running CDN+origin stacks, when targeting load balancer / WAF bypass."
 sources: hackerone_public, cve_database, portswigger_research, public_research
-report_count: 12
+report_count: 13
 ---
 
 ## 17. HTTP REQUEST SMUGGLING
@@ -72,6 +72,14 @@ Tools that send HTTP/2 raw frames (Burp Pro's HTTP Request Smuggler extension, `
 
 ### Mass credential harvesting — the "collector gadget"
 The highest-impact smuggling outcome needs no per-victim interaction. Instead of blindly poisoning the queue, smuggle a request aimed at a **back-end handler that echoes the full request** — a search endpoint that reflects headers, or a redirect that mirrors the request line. The next victim's headers (`Cookie`, `Authorization`, `X-Access-Token`) get attributed to your smuggled request, and the reflecting handler returns them **in a response you read**. Repeated on a busy keep-alive socket, this harvests live credentials from arbitrary users at scale — and it works even through a CDN (Akamai/Cloudflare) when the CDN↔origin hop desyncs. Chains to `hunt-ato`.
+
+### Escalating a "trivial" CRLF/header-injection finding into a desync (don't dismiss it as low severity)
+A November 2026 PortSwigger research post ("Making HTTP header injection critical with one prompt") walks through turning a *plain* CRLF/header-injection bug — the kind triagers often downgrade to informational because it "only" lets you add one extra header — into a full request-smuggling desync:
+1. **Find where the injected header lands upstream.** If the path or a parameter is reflected into a custom upstream header, CRLF-encode a probe and compare responses to work out whether the injected header ends up *before or after* the real `Host` header in the request the proxy forwards — this determines what you can override.
+2. **Confirm desync, not just header injection.** Build a request-splitting payload: a CRLF-injected prefix that starts a second, attacker-controlled request inside the first, paired with a `Content-Length` that makes the smuggled portion land as a separate request on the back end. Vary the prefix and watch for distinct status codes across requests — that's the signal the upstream is now parsing two requests from one connection, not just reflecting a header.
+3. **Pair it with a redirect gadget.** Crawl for any endpoint that issues a redirect built from `Host`, `X-Forwarded-Host`, or an absolute URL. A smuggled request that lands in front of this gadget turns a single reflected header into a redirect that sends **other users'** requests to an attacker-controlled host over connections you never touched — i.e., proof the smuggled prefix affected a different client's traffic, not just your own follow-up request. This is the same evidence bar `triage-validation`'s Pre-Severity Gate below requires.
+4. **Don't stop at the redirect PoC if cache poisoning is reachable** — the same splitting primitive chained into `hunt-cache-poison` turns the finding into full-site compromise; pick the less destructive demonstration (redirect to attacker host) first and only escalate the PoC with program permission.
+Takeaway for triage: a bare "I injected `\r\n` into a header and got a second header back" report is *not* informational by default — before closing it, check whether the upstream reuses connections and whether any downstream handler trusts the forwarded host. ([PortSwigger Research, Nov 2026](https://portswigger.net/research/making-http-header-injection-critical-with-one-prompt))
 
 ---
 
