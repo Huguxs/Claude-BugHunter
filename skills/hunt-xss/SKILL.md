@@ -2,7 +2,7 @@
 name: hunt-xss
 description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 176
 ---
 
 ## Autonomous Testing Priority
@@ -294,6 +294,9 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 - Use `<base>` tag injection to redirect script sources
 - Exploit `unsafe-eval` or `unsafe-inline` in style-src to execute CSS-based attacks
 - `<link rel=preload>` or `<meta http-equiv>` gadgets to bypass strict policies
+- **`<selectedcontent>` + SVG `<script>` clone trick (innerHTML, no `=` required):** a November 2026 PortSwigger lab writeup ("Achieving the impossible: XSS in innerHTML without equals") found that in some WebKit-based engines, injecting `<select><selectedcontent></selectedcontent><option><svg><script>…</script></svg></option></select>` into an `innerHTML` sink executes JS even when `=`, `/`, and whitespace are all blocked. `<selectedcontent>` deep-clones the selected `<option>`'s children (first option auto-selected when none has `selected`); the clone is inserted live, and the affected engine didn't mark SVG-namespace `<script>` elements as "already started" the way it does for HTML-namespace scripts, so the cloned copy runs even though the original stays inert. Confirmed in Safari 27.2 at time of writing; Chromium patched the already-started flag for this path, so test the actual target browser, not just your scanner's default engine, before ruling this out. Useful whenever a filter strips `=` but not arbitrary tag names — check for `<selectedcontent>` support as a filter-bypass primitive on any modern-browser-only target. ([PortSwigger Research, Nov 2026](https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals))
+
+**CSP bypass without any script execution (credential theft via `form-action`):** when `script-src` blocks every gadget, check whether `form-action` is missing or left permissive (`'self'` or unset) — `form-action` does **not** inherit from `default-src`, so a strict `default-src 'none'` alone does not stop this. A November 2026 PortSwigger writeup ("Blind trust: stealing credentials through CSP") shows the pattern: inject a plain `<form>` (no `action`, so it submits back to the vulnerable page) plus a hidden second-stage payload sitting in a `<textarea>` named after the reflected parameter; when the victim fills in and submits the form, their credentials travel in the query string back through the same reflection sink, which this time renders as live HTML containing a referrer meta tag (to push the full URL, credentials included, into the `Referer` header) and a meta-refresh navigation to an attacker server. None of this needs `unsafe-inline`, a script gadget, or JS execution — forms and meta-navigation aren't restricted by `script-src`. Treat any reflected-HTML-injection sink (see `hunt-html-injection`) as credential-theft-capable even under a "CSP blocks XSS" program response, and check `form-action` explicitly rather than accepting a strict `default-src` as sufficient. ([PortSwigger Research, Nov 2026](https://portswigger.net/research/blind-trust-stealing-credentials-through-csp))
 
 **Sanitizer Bypasses:**
 - **mXSS (Mutation XSS):** Inject HTML that's safe when parsed by sanitizer but mutates when re-parsed by browser (e.g., `<math><style><img onerror=...>`)

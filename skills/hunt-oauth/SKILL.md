@@ -2,7 +2,7 @@
 name: hunt-oauth
 description: Hunting skill for oauth vulnerabilities. Built from 19 public bug bounty reports. Use when hunting oauth on any target.
 sources: github, hackerone_public, salt_labs, descope, detectify_labs, harel_research
-report_count: 22
+report_count: 23
 ---
 
 ## Crown Jewel Targets
@@ -401,6 +401,16 @@ A server-side prefix-match flaw on `redirect_uri` is **necessary but not suffici
 **Operational rule:** the WHATWG URL parser (used by all modern browsers since 2018) does userinfo parsing ONLY in the authority section — i.e., **before the first `/` after `://`**. Once the path begins, `@` is just a character. Server-side string-startswith checks don't model this — they pass URLs the browser will then route to the legitimate host.
 
 **Always headless-test (Playwright / Puppeteer / a real browser) the final navigation BEFORE writing the OAuth finding as ATO-chain.** Server-side accept + browser-side stay-on-legitimate-host = **not** ATO. Verified live in `docs/verification/phase3-playwright-browser-execution.md` Test 29.
+
+### Hostname-only validation and cross-parser `redirect_uri` tricks (2026)
+
+A November 2026 writeup ([Voorivex Team — "Is Hostname Validation Enough?"](https://blog.voorivex.team/is-hostname-validation-enough-unusual-oauth-attack-vectors)) catalogs three ways to land an authorization code on an attacker-controlled destination even when the provider *does* check the `redirect_uri` host:
+
+1. **Hostname-only checks ignore scheme/path/query/fragment.** If the validator only compares the hostname, an attacker can freely control everything else in `redirect_uri` — including appending extra path segments or query parameters after the whitelisted host, wherever the code gets appended by the provider. Test whether the validator actually parses a full URL object or just does a substring/regex match on the host.
+2. **Android `intent://` scheme quirks (mobile OAuth flows).** Chrome on Android parses a special `intent://` text format to launch native apps as a fallback for a web redirect. Two parser quirks matter: (a) a `scheme=` field inside the intent string can get joined onto the rest of the URL without validation, letting an attacker override the apparent host while the whitelisted domain becomes inert path text; (b) the legacy intent format supports a browser-fallback-URL "extra" that Chrome navigates to when no matching app is installed — since the provider typically echoes `redirect_uri`/`state` plus the code around this value, an attacker-controlled fallback URL receives the code with **no attacker app required on the victim device**. Any client that accepts `android-app://` or `intent://` style redirect URIs needs this checked explicitly — a plain `redirect_uri=android-app://...` acceptance was independently reported as a live tip in the same period ([@rgjny_](https://x.com/rgjny_/status/2122305695882043894)).
+3. **WHATWG vs. RFC 3986 parser disagreement on backslashes.** Node/JS-side validators typically use a WHATWG URL parser, where a backslash (`\`) terminates the authority/host section. Safari, however, follows redirects using an RFC 3986-style parser that does **not** treat `\` the same way. A `redirect_uri` crafted with a backslash can show the whitelisted host to the server-side (WHATWG) validator while Safari's navigation resolves to a different host entirely — the same class of bug as the `@`-userinfo and backslash-vs-slash rows in the table above, but specifically browser-engine-dependent rather than browser-vs-server-generic. Always test the *actual* navigating browser engine (Safari specifically, not just Chrome) against any validator that uses a JS/WHATWG parser.
+
+Add these three as additional rows when building the prefix-match/parser-disagreement test matrix, and check mobile/native OAuth clients (`intent://`, custom schemes, app-links) as a distinct attack surface from web `redirect_uri` — mobile SDKs frequently reuse the hostname-only validation shortcut that a web flow would never ship.
 
 ---
 
