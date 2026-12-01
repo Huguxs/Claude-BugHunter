@@ -2,7 +2,7 @@
 name: hunt-html-injection
 description: "Hunt HTML Injection — user-supplied input is rendered as raw HTML in the response without sanitisation, allowing an attacker to inject arbitrary HTML tags (but not necessarily JavaScript). Lower severity than XSS but enables phishing, UI manipulation, and credential harvesting via injected forms. Use when testing text-display surfaces (search results, profile fields, comments, error messages, feedback forms). For markup that executes JavaScript, escalate to hunt-xss."
 sources: hackerone_public, public_research
-report_count: 6
+report_count: 7
 ---
 
 ## What is HTML Injection
@@ -60,3 +60,7 @@ Confirmed when your injected tag appears in the response body with literal `<` a
 - XSS: `<script>alert(1)</script>` executes JavaScript.
 
 Some WAFs block `<script>` but pass `<b>` or `<img>` — start with non-script tags, then escalate.
+
+## HTML injection still matters under a strict CSP
+
+A strict `default-src` or `script-src` does **not** automatically restrict forms — `form-action` is a separate directive with no fallback to `default-src`. If the target's CSP has no explicit `form-action` directive, or uses `form-action 'self'`, an attacker who can only inject HTML (not script) can still inject a credential-harvesting `<form>` that posts back to the vulnerable page itself (same-origin, so `'self'` allows it), bundling a second-stage payload in a hidden field. If the reflected response then renders that second stage as HTML and the page's `Referrer-Policy` leaks the full URL, the credentials typed by the victim can reach an attacker-controlled host via a `<meta http-equiv="refresh">` redirect or an attacker-hosted resource — all without executing a single line of JavaScript, so CSP's script restrictions never trigger. When triaging HTML injection, always check `form-action` separately from `script-src`/`default-src`, and check whether query-string data (e.g. a GET-submitted form) is exposed through `Referer`. Source: <https://portswigger.net/research/blind-trust-stealing-credentials-through-csp>.

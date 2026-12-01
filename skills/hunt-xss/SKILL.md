@@ -38,6 +38,14 @@ Your payload must appear in the response body with angle brackets UNESCAPED. `<s
 - **Filtered/safe:** response contains `&lt;script&gt;` or `&#x3C;script&#x3E;` — properly encoded
 - **Blocked:** response is an error, or the reflected value is absent entirely
 
+## `<selectedcontent>` node-cloning primitive — revisiting "impossible" contexts
+
+Don't assume a filter-restricted context (e.g. one that blocks `=`, or that only lets you set `innerHTML` where inline `<script>` normally never executes) is permanently dead. The `<selectedcontent>` element — paired with `<select>`/`<option>` — copies the child nodes (including any nested elements) of whichever option the browser auto-selects (default: the first `<option>`, no `selected` attribute required), using a `cloneNode(true)`-style copy. This can resurrect markup that was inert where it was first parsed:
+- A `<script>` placed inside the default-selected `<option>` gets cloned into `<selectedcontent>` and can execute even with no closing `</script>` tag — useful when the sink truncates or the parser's end-of-document handling would otherwise prevent it.
+- For `innerHTML` sinks specifically (where injected `<script>` normally never runs at all): a script in the **SVG namespace** (vs. HTML namespace) was not marked "already started" when inserted via `innerHTML` in some engines, so wrapping the script as an SVG child and letting `<selectedcontent>` clone it bypassed the usual `innerHTML`-script-never-executes rule. This is engine/version-specific and has since been patched in some browsers but not others — **always retest across browser engines**, since a fix in one does not imply a fix in another.
+- Practical hunting takeaway: when a WAF/sanitizer blocks `=` or direct `<script>` injection, try building the vector around `<select>`+`<option>`+`<selectedcontent>` to get node-cloning behavior for free, and test any such bypass against multiple browsers before ruling it out. Also check sanitizer advisories (e.g. DOMPurify) for the same element — cloning/selection-driven DOM mutations are a known sanitizer-bypass class, not just a parser quirk.
+Source: <https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals>
+
 **For stored XSS:** inject into a field that other pages display (comments, usernames, ticket titles). Then fetch the rendering page and check for unescaped payload. The payload executes when any user views that page — higher severity than reflected.
 
 ---
