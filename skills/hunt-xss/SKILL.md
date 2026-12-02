@@ -298,6 +298,11 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 **Sanitizer Bypasses:**
 - **mXSS (Mutation XSS):** Inject HTML that's safe when parsed by sanitizer but mutates when re-parsed by browser (e.g., `<math><style><img onerror=...>`)
 - **Tag combination attacks:** `<svg>` + `<style>` or `<math>` + `<style>` create parsing ambiguity
+- **`innerHTML` with no `=` allowed — `<selectedcontent>` clone + SVG `<script>`:** when the sink is an `innerHTML` assignment and the filter strips or blocks the `=` character (killing every attribute-based vector), a `<select>` containing a `<selectedcontent>` element clones the first `<option>`'s children into itself using a `cloneNode(true)`-style copy. A plain `<script>` inserted via `innerHTML` is flagged "already started" and never runs — but an SVG-namespaced `<script>` was not flagged the same way on some engines, so the clone executes:
+  ```html
+  <select><selectedcontent></selectedcontent><option><svg><script>JS</script>
+  ```
+  No `=`, no whitespace-heavy attributes, first `<option>` is selected by default so no `selected` attribute is needed either. Reported as fixed in Chrome ≥153 (SVG scripts cloned via `innerHTML` now get the started-flag too) but still live in Safari 27.2 at disclosure time — always test filter bypasses across *multiple* browser engines, not just Chrome, since one engine's patch doesn't mean the primitive is dead everywhere. Also check sanitizer allowlists (DOMPurify-style) for `select`/`selectedcontent`/`option` — allowing these elements re-opens the same path. Source: Masato Kinugawa via PortSwigger Research, ["Achieving the impossible: XSS in innerHTML without equals"](https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals) (Nov 2026).
 - **Attribute quoting variations:** `onmouseover=alert(1)` without quotes, backtick delimiters
 - **HTML entity encoding:** `&#106;avascript:` or `&#x6A;avascript:` in href values
 - **Protocol variations:** `javascript:`, `vbscript:`, `data:text/html`
