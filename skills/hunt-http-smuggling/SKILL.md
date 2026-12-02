@@ -8,6 +8,14 @@ report_count: 12
 ## 17. HTTP REQUEST SMUGGLING
 > Lowest dup rate. $5K–$30K. PortSwigger research by James Kettle.
 
+### Don't stop at "bare" header injection — it's a desync starter, not the finding
+A raw CRLF (`%0d%0a`) landing in a header or path that gets forwarded upstream only proves **request splitting**: the attacker's input ends the current header line and starts a new one/request. On its own that's low severity. PortSwigger's write-up on escalating a Burp Scanner header-injection finding to critical describes the systematic next steps — worth running by hand even without the automation:
+1. **Locate the injection relative to `Host`.** Add a bogus `Host` header via the injection and diff status codes; a `400` tells you the injected line landed *before* the upstream server's own `Host` processing — a strong desync signal.
+2. **Fuzz request-splitting prefixes and count distinct status codes.** Try several CRLF/body-boundary variants; seeing 2–3 *different* status codes (not just 200/400 noise) across variants confirms the front-end and back-end disagree on request boundaries — a validated desync, independent of whether you have an exploit yet.
+3. **Find a gadget before claiming impact.** Mini-crawl the app for an **open-redirect** that reflects `Host`, `X-Forwarded-Host`, or an absolute-URL parameter — that's what turns "I can split requests" into "I can redirect the next real user to a domain I control."
+4. **Combine prefix + gadget, replay across connections.** A validated desync + a reflecting-redirect gadget is a completed proof: a victim-style request gets redirected to an attacker domain without ever touching the URL bar. If no gadget exists, a well-evidenced "desync confirmed, no exploit found" is still a legitimate, reportable finding — don't force Response Queue Poisoning or other high-blast-radius techniques just to manufacture impact (the article notes the authors deliberately avoided RQP in their reported chain because it risked other users' traffic).
+Source: PortSwigger Research, ["Making header injection critical with one prompt"](https://portswigger.net/research/making-http-header-injection-critical-with-one-prompt) (Nov 2026).
+
 ### CL.TE (Content-Length front, Transfer-Encoding back)
 ```http
 POST / HTTP/1.1
