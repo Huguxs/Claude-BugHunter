@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 176 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 176
 ---
 
 ## Autonomous Testing Priority
@@ -345,6 +345,10 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
     - `PARAM` = the reflected parameter you found.
     - `CODES` = the comma-separated character codes of the JavaScript you want to run — **compute these yourself** (e.g. encode `x=alert(1)` by converting each character to its char code). `toString()` produces a string without quotes; `[].join` replaces `charAt`; `orderBy` invokes the filter; `fromCharCode(CODES)` rebuilds your payload from the codes.
 - Applies to **legacy AngularJS (<1.6)** only; modern frameworks (Angular 2+, React, Vue) are not affected.
+
+**Parser-differential / new-element sanitizer bypasses (PortSwigger research, 2026):**
+- **`<selectedcontent>` cloning:** this element clones the children of the selected `<option>`. An SVG-namespaced `<script>` placed inside an option can execute on clone even when scripts inserted via `innerHTML` are inert, and the payload shape avoids `=`, spaces and `/`. Browser-version dependent (Chromium later set the "already started" flag for SVG scripts) — re-test per browser; allow-listing sanitizers must handle deferred-clone elements. Source: <https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals>
+- **Sanitizer vs browser re-parse mismatches:** oversized numeric character references that wrap in the sanitizer's integer type (decoded differently by the browser, invisible to WAFs); serializers writing `<textarea/>` (browser ignores the slash and swallows later markup); stripped conditional-comment syntax that forms a fresh `--!>`; `encoding` attribute on `annotation-xml` flipping HTML vs foreign-content parsing; `<template for>` marker streaming into MathML/SVG. Also DOM clobbering via allowed `name`/`id`, and `<label for>` click targeting. Test non-default sanitizer options (e.g. preserved comments). Source: <https://portswigger.net/research/hypertext-mischief-language>
 
 ---
 
