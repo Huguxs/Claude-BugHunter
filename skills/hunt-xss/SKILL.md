@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 175 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 175
 ---
 
 ## Autonomous Testing Priority
@@ -298,6 +298,8 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 **Sanitizer Bypasses:**
 - **mXSS (Mutation XSS):** Inject HTML that's safe when parsed by sanitizer but mutates when re-parsed by browser (e.g., `<math><style><img onerror=...>`)
 - **Tag combination attacks:** `<svg>` + `<style>` or `<math>` + `<style>` create parsing ambiguity
+- **Sanitizer/browser parser differentials** (PortSwigger survey of 15 sanitizers, <https://portswigger.net/research/hypertext-mischief-language>, Dec 2026) — when the sanitizer's parser and the rendering browser disagree, content judged safe by one becomes live markup in the other. Signals to probe for when a target uses an allowlist-based sanitizer: oversized numeric character references (e.g. `&#x10000000000000061;`) that some sanitizers' integer handling wraps back into a plain ASCII char while the browser (and most WAFs) read it as out-of-range/`U+FFFD` — a blind spot between the filter and the render path; sanitizer-side comment rewriting (stripping `[if IE]` conditional syntax) that can leave a `--!>` the sanitizer's own serializer doesn't recognize as a close, so the browser closes the comment early and everything after becomes real HTML; serialization of an empty `<textarea/>` with the self-closing slash, which browsers ignore — a value placed in an adjacent attribute (e.g. `title="</textarea><img src onerror=...>"`) can break out once re-rendered; and `name`/`id` DOM-clobbering on `<img>`/`<form>` elements (`<img name=getElementById>`) to break host JS that calls `document.getElementById`, plus `<label for=id>` pointed at a host button to hijack a click — both useful when `<script>` itself is stripped. Treat a positive hit on any of these as a sanitizer-bypass finding even when execution doesn't fire in every browser; file per-engine.
+- **`<selectedcontent>` clone-based script execution** (<https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals>, Nov 2026) — the new `<selectedcontent>` element clones the currently-selected `<option>`'s children the same way `cloneNode(true)` does, and in some engines that clone process doesn't carry over the "already started" flag for SVG-namespaced `<script>` elements the way it does for HTML-namespaced ones. Practical effect: an SVG-wrapped `<script>` placed inside a `<select>`'s `<option>` next to a `<selectedcontent>` can execute even through `innerHTML` assignment, without `=`, `/`, or whitespace in the payload — relevant for filters that key on those characters. Browser-dependent and actively being patched (affected Safari 27.2 at time of writing; blocked in newer Chrome), so retest per target browser/engine before relying on it, and add `selectedcontent` to sanitizer-allowlist review checklists.
 - **Attribute quoting variations:** `onmouseover=alert(1)` without quotes, backtick delimiters
 - **HTML entity encoding:** `&#106;avascript:` or `&#x6A;avascript:` in href values
 - **Protocol variations:** `javascript:`, `vbscript:`, `data:text/html`
