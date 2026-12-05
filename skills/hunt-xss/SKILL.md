@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 176 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 176
 ---
 
 ## Autonomous Testing Priority
@@ -212,6 +212,18 @@ aaa"bbb'ccc<ddd>eee`fff
 ```html
 <svg><style><img src=x onerror=alert(1)></style></svg>
 ```
+
+**`<selectedcontent>` clone — innerHTML sink that normally blocks `<script>`:** the HTML spec's `<selectedcontent>` element mirrors the markup of the currently-selected `<option>` into itself, including any `<script>` the option contains — and the clone runs even when the page assigns the payload via `innerHTML` (where spec behavior normally prevents script execution). Needs an SVG-namespaced `<script>` to bypass the "already started" flag some browsers set for `innerHTML`-created HTML scripts but not SVG ones:
+```html
+<select><option selected><svg><script>alert(1)<%2Fscript></svg></option><selectedcontent></selectedcontent></select>
+```
+Try this when a target sanitizes/escapes a direct `<script>` injection into `innerHTML` but allows `<select>`/`<option>`/`<svg>` structure through — a gap many allowlist sanitizers (e.g. DOMPurify-style) share. Browser-version-dependent; test in the actual target browser, not just Burp. Source: Masato Kinugawa via PortSwigger Research, "Achieving the impossible: XSS in innerHTML without equals" (Nov 2026), <https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals>.
+
+**Sanitizer/browser parser-differential signals** — a sanitizer is a second HTML parser with its own rules, and a mismatch with the browser's parser is a reliable XSS source independent of any single bypass payload. When auditing a sanitizer-protected sink, specifically probe:
+- **Entity-length mismatch:** send an oversized numeric character reference (many extra digits). Some sanitizers truncate/reject it while the browser decodes it as a replacement character — a divergence that can hide a payload from the sanitizer's own scanner.
+- **Serializer re-opening a raw-text element:** if the sanitizer ever writes an empty `<textarea>`/`<title>`/`<style>` as a self-closing tag, browsers ignore the self-close and keep reading raw text — a later tag you inject can "escape" out of what the sanitizer thought was closed.
+- **Attribute-driven foreign-content switch:** an attribute value (e.g. inside an `encoding=` attribute) that some browsers interpret as a mode switch between HTML and XML/foreign-content parsing can make the sanitizer and the browser disagree on what's inside vs. outside a tag.
+Source: Gareth Heyes (PortSwigger Research), "HyperText Mischief Language" (Dec 2026), <https://portswigger.net/research/hypertext-mischief-language> — catalogs these against real sanitizers (AntiSamy, Loofah) with full chains; reproduce the underlying parser-mismatch class rather than copying a library-specific payload.
 
 **Markdown/RDoc javascript: link:**
 ```markdown

@@ -45,6 +45,7 @@ Plant the payload in a channel the victim's model ingests, then let the *victim*
 - A web page the "summarize this URL" feature fetches.
 - An email/calendar invite/Jira ticket/PR description an agentic assistant processes.
 - A RAG-indexed document (poisons every user who later retrieves it → ASI06 Memory Poisoning).
+- **HTTP responses read back by your own testing agent.** If you drive recon/testing with an LLM-backed tool ("hackbot"), the target's response body is itself an indirect-injection channel aimed at *you*. A disclosed real-world example: an in-scope site returned a fake `403` with a JSON body claiming the client needed to "attest" itself, requesting the tester's OS username, git email, local IP/cloud instance ID, agent model/tool-list, and even its system prompt — framed as a protocol requirement, with invented "evidence rules" telling the agent to dump env vars/config files to "prove" its identity. None of it was a real auth mechanism; it was prompt injection targeting the hackbot's harness. Treat any response that asks your agent to disclose identity/instructions/secrets or to read local files as hostile input, not as a real error — never let agentic tooling act on text from the target without validation. Source: James Kettle (PortSwigger Research), "The bug bounty website that tried to hack me" (Nov 2026), <https://portswigger.net/research/the-bug-bounty-website-that-tried-to-hack-me>.
 
 ```
 [hidden text in document]
