@@ -196,6 +196,8 @@ location\s*=\s*[A-Za-z_]|\.innerHTML\s*=|eval\(|new Function\(|\.src\s*=\s*[A-Za
 # DOM-Invader (Burp) → enable "DOM clobbering" — it auto-finds clobberable sources→sinks.
 ```
 
+**Sanitizer-allowed `name` / `for` / `contenteditable`** (PortSwigger, Dec 2026, https://portswigger.net/research/hypertext-mischief-language): sanitizers that keep `name` on `img`/`form` let injected markup shadow `document.*` lookups and make host JS throw (DoS / logic break) — check whether `name`/`id` survive sanitization. A *single* authored `<a id=x>` can yield a clobberable collection because the HTML parser re-creates open formatting elements (adoption of `<a>` after `</p>`), duplicating the id. `<label for=hostId>` can click host controls from inside sanitized content. `contenteditable` plus a victim paste enables CSS attribute-selector leaks of hex tokens in Firefox. Allowlist-strip all four in untrusted HTML.
+
 **jQuery angle:** if the bundle ships jQuery < 3.5.0, attacker HTML passed to `.html()`/`.append()` self-mutates to execute (**CVE-2020-11022 / CVE-2020-11023**). Confirm version then test `<style><style /><img src=x onerror=alert(document.domain)>`.
 
 ---
