@@ -348,6 +348,14 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 
 ---
 
+### `<selectedcontent>` clone → script exec in `innerHTML` context (PortSwigger, Nov 2026)
+When injection lands in an `innerHTML`/markup-only sink where `<script>` is normally inert (and filters strip `=`, spaces, `/`), try a `<select>` + `<selectedcontent>` + `<option>` structure. `<selectedcontent>` deep-clones the selected option's children, and an **SVG-namespaced** `<script>` inside the option is re-run on clone (its "already started" flag is not set, unlike HTML scripts). Both parts are required: SVG namespace AND the clone. Browser-dependent: Chromium hardened the `innerHTML` variant (Chrome 153+), while the author reports it still worked in Safari at publication — always test per browser and note the version in the report. Sanitizers that filter markup statically can miss elements that copy nodes at render time.
+Source: https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals
+
+### Sanitizer/browser parser differentials (PortSwigger, Dec 2026)
+When a server-side sanitizer (AntiSamy, Loofah, java-html-sanitizer, HtmlSanitizer…) is in front of the sink, probe for parse differences instead of fuzzing payloads blindly: (1) **numeric entity overflow** — oversized `&#N;` values decoded differently by sanitizer (integer wrap) vs browser (replacement char); (2) **self-closing `<textarea/>`** serialized as-is: browsers ignore the slash so the textarea swallows following markup (needs a second injection point); (3) **comment re-serialization** — stripping conditional-comment syntax can create a `--!>` that browsers treat as a comment end (non-default `preserveComments`); (4) **foreign content** — `math`/`svg`/`annotation-xml encoding="text/html"` integration points, with control-character encoding quirks in Safari; (5) new HTML features the sanitizer doesn't model (e.g. `template` streaming into processing-instruction markers inside `svg`/`math`, where `<style>` is no longer raw text). Entity overflow can also crash a sanitizer into a DoS or fail-open path.
+Source: https://portswigger.net/research/hypertext-mischief-language
+
 ## Gate 0 Validation
 
 Before writing the report, answer all three:
