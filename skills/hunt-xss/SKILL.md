@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 176 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 176
 ---
 
 ## Autonomous Testing Priority
@@ -448,3 +448,14 @@ Cross-references:
 - **`hunt-http-smuggling`** — Smuggling delivers an XSS payload into the response queue of the NEXT victim's request, even on endpoints that sanitize their own inputs. Chain primitive: smuggle a request whose response (carrying attacker HTML) is served as the body of the next legitimate user's GET / → reflected XSS at every visitor without any URL parameter visible in their address bar.
 - **`security-arsenal`** — Reach for the XSS payload bank (SVG+style, math+style mXSS, CSP-bypass JSONP gadgets, HTML5 event handlers WAFs miss) before hand-crafting payloads; also the always-rejected list to confirm self-XSS / alert-only PoCs are not submittable.
 - **`triage-validation`** — Run the Pre-Severity Gate before claiming Critical on stored XSS that only fires in the attacker's own session, or before claiming reflected XSS where the canary appears HTML-encoded (`&lt;`) in the response body — those are the two most common downgrade-to-N/A traps.
+
+## Sanitizer / parser-differential probes (2026 research)
+
+When an allowlist sanitizer (DOMPurify, AntiSamy, Loofah, Symfony HtmlSanitizer…) is in front of the sink, test where its parser and the browser's disagree. Source: <https://portswigger.net/research/hypertext-mischief-language> (PortSwigger, 2026-12).
+- **Entity overflow:** numeric character references with absurdly long hex/decimal values wrap in the sanitizer's integer type but become U+FFFD in browsers; a huge value can also throw and abort sanitization of the whole document (fail-open check).
+- **Self-closing non-void tags:** a serializer emitting `<textarea/>` leaves the textarea open in HTML, so a later "attribute value" containing a close-tag sequence breaks out into live markup.
+- **Comment edits not re-validated:** removing conditional-comment text can join dashes into a fresh comment terminator the serializer never checked.
+- **Foreign content flips:** `math`/`svg`/`annotation-xml` with an `encoding` attribute containing odd control characters makes the sanitizer treat the subtree as inert while Safari parses it as HTML.
+- **Clobbering without script:** allowed `name`/`id`/`for` attributes shadow `document.*` methods (DOM clobbering) or let a `<label for>` click a trusted control outside the sanitized fragment — see hunt-dom.
+- **`<select>`/`<selectedcontent>` clone:** an SVG-namespace `<script>` inside the selected `<option>` is inert via `innerHTML`, but runs once cloned into `<selectedcontent>` (originated as a DOMPurify bypass; browser-version dependent, Chromium patched the innerHTML variant). Source: <https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals>. Useful when `=`, `/` and whitespace are filtered.
+- If only HTML (no JS) survives under CSP, see hunt-html-injection for the form + meta-refresh credential theft.
