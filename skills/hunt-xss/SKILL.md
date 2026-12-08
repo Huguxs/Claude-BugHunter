@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 175 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 175
 ---
 
 ## Autonomous Testing Priority
@@ -345,6 +345,11 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
     - `PARAM` = the reflected parameter you found.
     - `CODES` = the comma-separated character codes of the JavaScript you want to run — **compute these yourself** (e.g. encode `x=alert(1)` by converting each character to its char code). `toString()` produces a string without quotes; `[].join` replaces `charAt`; `orderBy` invokes the filter; `fromCharCode(CODES)` rebuilds your payload from the codes.
 - Applies to **legacy AngularJS (<1.6)** only; modern frameworks (Angular 2+, React, Vue) are not affected.
+
+**Sanitizer / innerHTML parser-differential tricks (research-derived):**
+- `<select><button><selectedcontent>` + a default-selected `<option>` holding `<svg><script>…`: `<selectedcontent>` clones the option's children like `cloneNode(true)`, so the clone runs even where an `innerHTML`-inserted script is normally inert (the SVG script's "already started" flag was not set). Wrapping in `<svg>` stops trailing page text being swallowed as JS; usable with no `=`. Chrome patched the innerHTML variant (≈153); Safari remained affected at time of writing. Re-test whenever a filter assumes "scripts inserted via innerHTML never run" or allows `select`/`option`. Source: <https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals>.
+- Sanitizer-vs-browser differentials worth probing when a library (AntiSamy, Loofah, jsoup, sanitize-html…) is in use: huge numeric character references that overflow in the sanitizer but not the browser; empty `<textarea>` serialized self-closing (browser keeps it open, so a later "safe" attribute value like `title` closes it and injects a tag); comment close via `--!>` after the sanitizer strips `[if IE]` markers; `annotation-xml encoding` control-char confusion (Safari); and allowed `name`/`id`/`for` enabling DOM clobbering or label-jacking even with scripts blocked. Source: <https://portswigger.net/research/hypertext-mischief-language>.
+- Cross-ref `hunt-html-injection` for the CSP `form-action` script-less credential exfil when no script gadget exists.
 
 ---
 
