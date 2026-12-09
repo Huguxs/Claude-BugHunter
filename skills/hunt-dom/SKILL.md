@@ -2,7 +2,7 @@
 name: hunt-dom
 description: "Hunt client-side DOM vulnerabilities — classic DOM XSS (source → sink), DOM Clobbering (overwrite JS globals via HTML injection), PostMessage hijacking (missing origin check), Service Worker abuse (intercept requests from same-origin script), CSS Injection/Exfiltration (attribute selectors → token char-by-char via OOB), client-side template injection, dangerouslySetInnerHTML. Grounded in named public research: Gareth Heyes / PortSwigger DOM-clobbering + DOM-Invader, Michał Bentkowski DOMPurify clobbering bypasses, jQuery htmlPrefilter XSS (CVE-2020-11022 / CVE-2020-11023), d0nut CSS-exfil research, plus disclosed HackerOne DOM-XSS reports and public WAF-bypass corpora. Use when hunting DOM-XSS, client-side auth bypass, or token exfiltration without server-side interaction, including behind a WAF."
 sources: portswigger_research, hackerone_public, github_security_advisories
-report_count: 16
+report_count: 17
 ---
 
 # HUNT-DOM — DOM Clobbering / PostMessage / Service Worker / CSS Exfil
@@ -124,6 +124,7 @@ DOM-based attacks execute in the victim's browser — the server often never see
 
 **Highest-value chains:**
 - **DOM Clobbering → DOM-XSS / auth bypass** — HTML *markup* injection (no `<script>`) overwrites a JS global like `window.config` or shadows `document.getElementById`, and the app later treats that value as a URL/code → sink fires under a markup-only injection where script is filtered.
+- **Label jacking & collection clobbering via allowed attributes** — if a sanitizer keeps `for`, `name`, `id` or `href`, (a) `<label for=ID_OF_HOST_CONTROL>` makes a victim click trigger a sensitive host-page control; (b) `name` on `img`/`form` shadows `document` properties so host code throws or takes a fallback path; (c) a misnested open anchor makes the parser duplicate an `id`, turning `window.x` into an indexable collection. Source: https://portswigger.net/research/hypertext-mischief-language (2026-12-02). See `hunt-xss` for parser-mismatch bypasses.
 - **PostMessage no origin check → session theft / DOM-XSS** — a `message` handler that trusts `event.data` without validating `event.origin` lets an attacker iframe/opener drive privileged actions or feed a sink.
 - **Service Worker abuse** — register a **same-origin** SW script (reachable because of an upload / open-redirect / path the target serves) via stored XSS → intercept all in-scope `fetch` → persistent credential capture.
 - **CSS Exfil** — attribute-value selectors (`input[value^="a"]`) leak a CSRF token / API key / nonce char-by-char to an OOB host with zero JS.

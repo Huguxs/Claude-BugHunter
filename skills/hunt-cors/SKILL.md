@@ -141,6 +141,7 @@ If ACAO reflects/allows any `http://` origin (even a correctly-anchored in-scope
 curl -s -D- -o/dev/null "https://$TARGET/api/me" -H "Origin: http://sub.$TARGET" -H "Cookie: $SESSION" | grep -i access-control
 ```
 Real only if a MITM can occupy that http origin (no HSTS-preload). Pair with `hunt-tls-network`. (PortSwigger: CORS with trusted insecure protocols.)
+Caveat: modern Chrome upgrades `http://` navigations by default (HTTPS-First), so a lab/PoC that loads the insecure origin top-level may fail. A reported race between a main-frame navigation and another frame's back/forward navigation skipped the upgrade and warning in Chrome 157 (fixed upstream presumably — re-test). Note the browser and version in your report. Source: https://portswigger.net/research/racing-past-https-first (2026-12-08)
 
 ### Phase 4 — Pre-flight (OPTIONS) gating bypass
 Non-simple requests (custom headers, `PUT`/`DELETE`/`PATCH`, non-simple

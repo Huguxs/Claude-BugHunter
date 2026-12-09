@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 176 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 176
 ---
 
 ## Autonomous Testing Priority
@@ -297,6 +297,8 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 
 **Sanitizer Bypasses:**
 - **mXSS (Mutation XSS):** Inject HTML that's safe when parsed by sanitizer but mutates when re-parsed by browser (e.g., `<math><style><img onerror=...>`)
+- **Parser-mismatch checklist (sanitizer vs browser)** — oversized numeric entities that wrap in the sanitizer's integer but become U+FFFD in the browser (or throw and abort the scan); a serializer emitting a self-closing `<textarea/>` that browsers leave open (dangling swallow of following markup); comment handling that strips a directive and leaves a sequence the browser treats as a comment close; `annotation-xml encoding=text/html` inside MathML/SVG with a control character Safari reads as a slash. Test each in the browser the victim uses, not just Chrome. Source: https://portswigger.net/research/hypertext-mischief-language (2026-12-02)
+- **innerHTML with `=` blocked** — a default-selected `<option>` containing an SVG-namespaced script, inside a `<select>` with `<selectedcontent>`: the clone of the SVG script can run because it lacks the "already started" flag. Browser/version dependent (patched in recent Chrome, still seen in Safari at publication) — re-verify per browser. Source: https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals (2026-11-18)
 - **Tag combination attacks:** `<svg>` + `<style>` or `<math>` + `<style>` create parsing ambiguity
 - **Attribute quoting variations:** `onmouseover=alert(1)` without quotes, backtick delimiters
 - **HTML entity encoding:** `&#106;avascript:` or `&#x6A;avascript:` in href values
