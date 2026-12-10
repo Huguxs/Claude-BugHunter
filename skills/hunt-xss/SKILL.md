@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 176 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 176
 ---
 
 ## Autonomous Testing Priority
@@ -298,6 +298,13 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 **Sanitizer Bypasses:**
 - **mXSS (Mutation XSS):** Inject HTML that's safe when parsed by sanitizer but mutates when re-parsed by browser (e.g., `<math><style><img onerror=...>`)
 - **Tag combination attacks:** `<svg>` + `<style>` or `<math>` + `<style>` create parsing ambiguity
+- **Parser-differential checklist (sanitizer vs browser)** — when a sanitizer's output is stored then re-rendered, probe the places where two parsers disagree (source: https://portswigger.net/research/hypertext-mischief-language, 2026-12-02):
+  - Numeric character references with huge digit counts / out-of-range values (integer overflow in the sanitizer decodes a different char than the browser; also crashes some libs).
+  - Comments: if comments are preserved, sequences that leave a stray `--!>` after marker removal; self-closing `<textarea/>` in serialized output (browsers ignore the slash, so the rest becomes text-mode content).
+  - `annotation-xml` / `math` / `svg` with odd `encoding` attribute values (control chars) — sanitizer parses foreign content in XML mode, browser in HTML mode.
+  - Non-script gadgets worth reporting when scripts are blocked: `name`/`id` on `img`/`form` (DOM clobbering of `document.*` lookups), `for` on `label` (click-forwarding to a host-page button), `contenteditable` (victim paste of CSS → selector-based exfil).
+  - Sanitizers that don't re-parse their own output are structurally exposed; prioritise those.
+- **`innerHTML` sink with restricted charset (no `=`, no `script`-tag execution):** in browsers supporting `<selectedcontent>` (customizable `<select>`), a `<select><selectedcontent></selectedcontent><option><svg><script>JS</script></svg></option></select>` shape clones the SVG script as a fresh node, so it runs despite the "already started" rule for `innerHTML`. Version-dependent (patched in Chromium; verify per browser) — source: https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals (2026-11-18).
 - **Attribute quoting variations:** `onmouseover=alert(1)` without quotes, backtick delimiters
 - **HTML entity encoding:** `&#106;avascript:` or `&#x6A;avascript:` in href values
 - **Protocol variations:** `javascript:`, `vbscript:`, `data:text/html`
