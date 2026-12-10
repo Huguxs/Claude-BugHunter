@@ -2,7 +2,7 @@
 name: hunt-html-injection
 description: "Hunt HTML Injection — user-supplied input is rendered as raw HTML in the response without sanitisation, allowing an attacker to inject arbitrary HTML tags (but not necessarily JavaScript). Lower severity than XSS but enables phishing, UI manipulation, and credential harvesting via injected forms. Use when testing text-display surfaces (search results, profile fields, comments, error messages, feedback forms). For markup that executes JavaScript, escalate to hunt-xss."
 sources: hackerone_public, public_research
-report_count: 6
+report_count: 7
 ---
 
 ## What is HTML Injection
@@ -60,3 +60,7 @@ Confirmed when your injected tag appears in the response body with literal `<` a
 - XSS: `<script>alert(1)</script>` executes JavaScript.
 
 Some WAFs block `<script>` but pass `<b>` or `<img>` — start with non-script tags, then escalate.
+
+## Non-script gadgets worth a report when scripts are stripped
+
+Sanitizers that allow `name`/`id` (DOM clobbering of page globals) or `for` on `<label>` (a click on injected content triggers a host-page button) turn "plain HTML injection" into functional impact without JS. Details and parser-differential probes: see `hunt-xss` (Sanitizer Bypasses). Source: https://portswigger.net/research/hypertext-mischief-language (2026-12-02).
