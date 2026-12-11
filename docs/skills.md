@@ -25,7 +25,7 @@ All **83 skills** in the bundle, grouped by domain. Each auto-loads when your pr
 | `hunt-cicd` | Hunt CI/CD pipeline vulnerabilities — GitHub Actions workflow injection (pull_request_target Pwnrequest + ${{ }}-into-shell), self-hosted runner poisoning, OIDC trust-policy abuse, Jenkins script-console RCE and CVE-2024-23897 file read,… | 18 |
 | `hunt-clickjacking` | Hunt Clickjacking — missing X-Frame-Options / CSP frame-ancestors lets an attacker embed the target page in an invisible iframe and trick victims into clicking buttons they cannot see (UI redressing). | 6 |
 | `hunt-cloud-misconfig` | Hunt cloud / infrastructure misconfigurations. | 6 |
-| `hunt-cors` | Hunt CORS Misconfiguration — origin-reflection with credentials, null-origin trust, subdomain-regex bypass (unanchored vs unescaped-dot vs prefix-only), pre-flight (OPTIONS) gating bypass, postMessage origin checks. | 19 |
+| `hunt-cors` | Hunt CORS Misconfiguration — origin-reflection with credentials, null-origin trust, subdomain-regex bypass (unanchored vs unescaped-dot vs prefix-only), pre-flight (OPTIONS) gating bypass, postMessage origin checks. | 20 |
 | `hunt-csrf` | Hunting skill for csrf vulnerabilities. | 18 |
 | `hunt-deserialization` | Hunt Insecure Deserialization — Java gadget chains (ysoserial), PHP object injection (phpggc), Python pickle RCE, .NET BinaryFormatter, Ruby Marshal.load, JNDI/Log4Shell. | 22 |
 | `hunt-dispatch` | Skill-set loader for /hunt orchestrator. | 0 |
@@ -70,7 +70,7 @@ All **83 skills** in the bundle, grouped by domain. Each auto-loads when your pr
 | `hunt-subdomain` | Hunting skill for subdomain takeover vulnerabilities. | 3 |
 | `hunt-tls-network` | Hunt TLS/SSL and DNS misconfigurations — missing HSTS (downgrade attack), weak cipher suites, expired/invalid certificates, mTLS bypass, missing SPF/DKIM/DMARC (email spoofing), DNS Zone Transfer (AXFR), dangling CNAME subdomain takeover,… | 6 |
 | `hunt-websocket` | Hunt WebSocket vulnerabilities — Cross-Site WebSocket Hijacking (CSWSH), missing/weak Origin validation on the WS handshake, no per-message authentication, message tampering, socket.io namespace/room authorization bypass, and… | 11 |
-| `hunt-xss` | Hunting skill for xss vulnerabilities. | 174 |
+| `hunt-xss` | Hunting skill for xss vulnerabilities. | 176 |
 | `hunt-xxe` | Hunting skill for xxe vulnerabilities. | 10 |
 
 ## Enterprise platform attack (10)

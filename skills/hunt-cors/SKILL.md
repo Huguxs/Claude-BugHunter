@@ -1,7 +1,7 @@
 ---
 name: hunt-cors
 description: "Hunt CORS Misconfiguration — origin-reflection with credentials, null-origin trust, subdomain-regex bypass (unanchored vs unescaped-dot vs prefix-only), pre-flight (OPTIONS) gating bypass, postMessage origin checks. High only when an attacker-controlled origin can perform a CREDENTIALED cross-origin read of sensitive data and you have proven it in a browser. Use when testing API endpoints, SPAs, or any app emitting Access-Control-* headers."
-report_count: 19
+report_count: 20
 sources: hackerone_public
 ---
 
@@ -258,6 +258,7 @@ Every automated hit is a lead, not a finding. Reproduce 5a/5b in a browser.
 | Pre-flight allows arbitrary method/header | Drive authed `PUT`/`DELETE` from evil origin | Cross-origin state change |
 | Trusted subdomain has XSS | hunt-xss → run 5a from trusted origin | Reliable credentialed read |
 | Dangling trusted subdomain | hunt-subdomain takeover → host 5c there | Full credentialed read |
+| Trusted origin is plain `http://` | MITM / browser downgrade of the trusted HTTP origin (e.g. HTTPS-First races, PortSwigger Dec 2026: https://portswigger.net/research/racing-past-https-first) → XSS or script on it → credentialed read | Bypasses HTTPS-only assumptions; flag any ACAO allowlist that includes `http://` origins |
 | postMessage no/loose origin check | hunt-dom: inject iframe, send crafted message | DOM XSS / client auth bypass |
 
 ---

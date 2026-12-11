@@ -72,7 +72,7 @@ hunt-business-logic   (12)              hunt-ntlm-info        (1)
 hunt-cache-poison     (10)              hunt-oauth            (19)
 hunt-cicd             (18)              hunt-open-redirect    (28)
 hunt-cloud-misconfig                    hunt-race-condition   (12)
-hunt-cors             (19)              hunt-rce              (67)
+hunt-cors             (20)              hunt-rce              (67)
 hunt-csrf             (15)              hunt-saml
 hunt-deserialization  (22)              hunt-session          (18)
 hunt-dom              (17)              hunt-sharepoint       (1)
@@ -84,7 +84,7 @@ hunt-http-smuggling                     hunt-ssti
 hunt-idor             (26)              hunt-subdomain        (15)
 hunt-k8s              (13)              hunt-tls-network      (9)
 hunt-laravel          (14)              hunt-websocket        (11)
-hunt-ldap             (8)               hunt-xss              (174)
+hunt-ldap             (8)               hunt-xss              (176)
 hunt-lfi              (31)              hunt-xxe              (10)
 hunt-llm-ai
 

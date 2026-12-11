@@ -29,7 +29,7 @@ The shuvonsec/public-skills-builder generator tool was used as scaffolding to pr
 | Skill | H1 reports curated |
 |---|---|
 | `hunt-misc` | 225 |
-| `hunt-xss` | 174 |
+| `hunt-xss` | 176 |
 | `hunt-rce` | 67 |
 | `hunt-idor` | 26 |
 | `hunt-subdomain` | 11 |

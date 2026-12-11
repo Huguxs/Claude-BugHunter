@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 176 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 176
 ---
 
 ## Autonomous Testing Priority
@@ -297,6 +297,8 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 
 **Sanitizer Bypasses:**
 - **mXSS (Mutation XSS):** Inject HTML that's safe when parsed by sanitizer but mutates when re-parsed by browser (e.g., `<math><style><img onerror=...>`)
+- **Sanitizer parser differentials (PortSwigger, Dec 2026):** when a sanitizer allowlist is the only barrier, test where its tokenizer/serializer disagrees with the browser: oversized numeric character references (integer overflow in entity decoding), self-closing serialization of non-void elements such as `<textarea/>` (dangling textarea swallows later markup), comment-stripping that rejoins dashes into a browser-recognised comment close, `annotation-xml` with odd `encoding` values (XML mode vs HTML mode), and `<template>`/marker content landing inside MathML/SVG. Allowed `name`/`id` on `img`/`form` also enables DOM clobbering, and allowed `for` on `label` enables label-jacking. Differential test: parse sanitizer output with a real browser and compare trees. Source: https://portswigger.net/research/hypertext-mischief-language
+- **`innerHTML` without `=` / script-must-not-run contexts:** `<select>` + `<selectedcontent>` deep-clones the selected `<option>`'s children without JS, so a `<script>` placed there can execute even though scripts inserted via `innerHTML` are normally flagged "already started". Wrapping the script in `<svg>` (SVG-namespace script) avoided that flag in some engines and ends the script at the next tag, which tolerates trailing page content; nested wrappers avoid spaces/slashes/`=`. Browser-dependent (Chrome patched the innerHTML variant; check Safari/others). Source: https://portswigger.net/research/achieving-the-impossible-xss-in-innerhtml-without-equals
 - **Tag combination attacks:** `<svg>` + `<style>` or `<math>` + `<style>` create parsing ambiguity
 - **Attribute quoting variations:** `onmouseover=alert(1)` without quotes, backtick delimiters
 - **HTML entity encoding:** `&#106;avascript:` or `&#x6A;avascript:` in href values
