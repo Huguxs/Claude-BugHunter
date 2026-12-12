@@ -2,7 +2,7 @@
 name: hunt-html-injection
 description: "Hunt HTML Injection — user-supplied input is rendered as raw HTML in the response without sanitisation, allowing an attacker to inject arbitrary HTML tags (but not necessarily JavaScript). Lower severity than XSS but enables phishing, UI manipulation, and credential harvesting via injected forms. Use when testing text-display surfaces (search results, profile fields, comments, error messages, feedback forms). For markup that executes JavaScript, escalate to hunt-xss."
 sources: hackerone_public, public_research
-report_count: 6
+report_count: 7
 ---
 
 ## What is HTML Injection
@@ -60,3 +60,13 @@ Confirmed when your injected tag appears in the response body with literal `<` a
 - XSS: `<script>alert(1)</script>` executes JavaScript.
 
 Some WAFs block `<script>` but pass `<b>` or `<img>` — start with non-script tags, then escalate.
+
+## Sanitizer parser-differential checks (when markup IS filtered)
+
+Source: https://portswigger.net/research/hypertext-mischief-language (PortSwigger, 2026-12-02). The sanitizer and the browser parse the same bytes differently; probe for:
+- **Allowed `id`/`name`/`for`**: DOM clobbering of host globals (see `hunt-dom` Phase 1) and label-jacking (`<label for=...>` pointing outside the sanitised region triggers host-page controls).
+- **Oversized numeric entities** (`&#99999999999;`): integer wrap in the sanitizer vs replacement char in browsers; an exception during scan may fail open.
+- **Self-closing `<textarea/>` or comment re-serialisation** (`--!>` produced after stripping directives): the browser keeps the element open / ends the comment, so an "attribute" becomes live markup.
+- **Foreign content** (`math`/`svg`/`annotation-xml` `encoding`) and browser-specific control characters (Safari): test across browsers, not just Chromium.
+- **`contenteditable` + paste**: victim-pasted CSS can leak tokens (see `hunt-dom` Phase 4).
+Escalate confirmed differentials to `hunt-xss`. Fail-closed behaviour on sanitizer errors is the thing to verify.

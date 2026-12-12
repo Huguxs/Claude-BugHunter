@@ -2,7 +2,7 @@
 name: hunt-dom
 description: "Hunt client-side DOM vulnerabilities — classic DOM XSS (source → sink), DOM Clobbering (overwrite JS globals via HTML injection), PostMessage hijacking (missing origin check), Service Worker abuse (intercept requests from same-origin script), CSS Injection/Exfiltration (attribute selectors → token char-by-char via OOB), client-side template injection, dangerouslySetInnerHTML. Grounded in named public research: Gareth Heyes / PortSwigger DOM-clobbering + DOM-Invader, Michał Bentkowski DOMPurify clobbering bypasses, jQuery htmlPrefilter XSS (CVE-2020-11022 / CVE-2020-11023), d0nut CSS-exfil research, plus disclosed HackerOne DOM-XSS reports and public WAF-bypass corpora. Use when hunting DOM-XSS, client-side auth bypass, or token exfiltration without server-side interaction, including behind a WAF."
 sources: portswigger_research, hackerone_public, github_security_advisories
-report_count: 16
+report_count: 17
 ---
 
 # HUNT-DOM — DOM Clobbering / PostMessage / Service Worker / CSS Exfil
@@ -332,6 +332,14 @@ curl -s "https://$TARGET/_next/static/chunks/pages/index.js" | grep -oP 'dangero
 # Trace whether user data reaches it WITHOUT a sanitizer (DOMPurify/sanitize-html).
 # If DOMPurify IS present, check for clobbering/mXSS bypass (Bentkowski research) and version.
 ```
+
+### DOM Invader v3 workflow tips (PortSwigger, 2026-12-11)
+Source: https://portswigger.net/research/dom-invader-v3
+- Don't rely only on injected canaries: let the tool discover which of the page's *own* parameters reach sinks on a normal load, then test each.
+- Test special characters one by one — a surviving backslash with escaped quotes can still break a JS string.
+- Parameters controlling request destinations or base URLs (fetch/XHR/relative-URL base) are high value: point them at a host you control to feed data to the page.
+- If HTML is sanitised or CSP blocks inline script, look for `data-*`/other attributes the page reads into sinks (script gadgets); trace JSON/XML API response properties into `innerHTML`.
+- Check CSP/Trusted Types verdict per sink early; for restricted sinks prefer gadgets or dangling markup. Spoof origins on message listeners (see Phase 2).
 
 ---
 
