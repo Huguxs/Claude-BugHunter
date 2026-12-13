@@ -2,7 +2,7 @@
 name: hunt-host-header
 description: "Hunt Host Header Injection — password reset poisoning → ATO, web cache poisoning via unkeyed Host/X-Forwarded-Host, routing-based SSRF (Host picks upstream → cloud metadata/internal services), path-override SSRF/ACL-bypass (X-Original-URL/X-Rewrite-URL), OAuth redirect_uri/issuer poisoning, and absolute-URL link poisoning in emails. High to Critical when it reaches ATO or mass cache poisoning. Built on public Host-header research (PortSwigger 'Practical web cache poisoning' + James Kettle, and the classic password-reset-poisoning class). Use on any forgot-password flow, CDN/reverse-proxy-fronted app, OAuth/OIDC endpoint, or absolute-URL-in-email feature."
 sources: portswigger_research, hackerone_public
-report_count: 16
+report_count: 17
 ---
 
 # HUNT-HOST-HEADER — Host Header Injection
@@ -233,6 +233,9 @@ done
 | Front-end routes by Host | `Host: 169.254.169.254` path-on-request-line → creds | High/Critical — SSRF → cloud creds |
 | `X-Original-URL` overrides path | Reach `/admin` blocked at edge | High — ACL bypass / SSRF |
 | OAuth redirect_uri/issuer built from Host | Re-point flow → capture code/token on Collaborator | Critical — ATO via code theft |
+| Edge/proxy honours internal or debug headers from the internet (`X-Envoy-*`, `Pragma`-style CDN debug directives) | Probe: `X-Envoy-Force-Trace` → `X-Request-Id` appears; CDN debug `Pragma` value → extra `*-True-Ttl`/session-info headers. Then: retry amplification (tiny per-try timeout + high max-retries), internal backend fingerprinting via status/timing, dumping edge variables that contain tokens | Medium–High — DoS amplification, secret/credential leak, sibling-env access |
+
+Source for the last row: https://portswigger.net/research/pwned-as-intended (PortSwigger Research, 2026-12-12). Cause: proxy-chain trust (all traffic looks "internal") and debug features left on in production.
 
 ---
 
