@@ -2,7 +2,7 @@
 name: hunt-html-injection
 description: "Hunt HTML Injection — user-supplied input is rendered as raw HTML in the response without sanitisation, allowing an attacker to inject arbitrary HTML tags (but not necessarily JavaScript). Lower severity than XSS but enables phishing, UI manipulation, and credential harvesting via injected forms. Use when testing text-display surfaces (search results, profile fields, comments, error messages, feedback forms). For markup that executes JavaScript, escalate to hunt-xss."
 sources: hackerone_public, public_research
-report_count: 6
+report_count: 7
 ---
 
 ## What is HTML Injection
@@ -60,3 +60,15 @@ Confirmed when your injected tag appears in the response body with literal `<` a
 - XSS: `<script>alert(1)</script>` executes JavaScript.
 
 Some WAFs block `<script>` but pass `<b>` or `<img>` — start with non-script tags, then escalate.
+
+## When a Sanitizer Is in Place (parser differentials)
+
+If input is filtered by an HTML sanitizer rather than escaped, the bug is usually that sanitizer and browser build different trees. Cheap probes to try before giving up (source: https://portswigger.net/research/hypertext-mischief-language, PortSwigger Research, 2026-12-02):
+
+- **DOM clobbering via allowed attributes** — `name`/`id` on `img`/`form`/`a` shadowing `document.*` methods or creating named globals; breaks or steers host-page JS even with no script allowed. Check output for `name` values matching DOM API names.
+- **`label for=` hijack** — an allowed `label` pointing at an `id` that exists only in the host page triggers host UI on click.
+- **Oversized numeric entities** (`&#x…` beyond the sanitizer's integer width) — sanitizer decodes a different character than the browser, or throws and aborts scanning.
+- **Self-closing `textarea` / re-serialised comments** — serialisers that emit `<textarea/>` or pass `--!>` sequences leave the browser parsing the following markup as text/comment, so a "safe" attribute value closes it early.
+- **Foreign-content/namespace tricks** (`math`/`svg` + `annotation-xml`, `style` inside `template`) — raw-text vs markup context flips after sanitising (mXSS); also flag `contenteditable` (paste-based CSS token exfil) in output.
+
+Compare sanitizer input vs output, and test per browser (some quirks are Safari/Firefox only). Escalate confirmed execution via `hunt-xss` / `hunt-dom`.

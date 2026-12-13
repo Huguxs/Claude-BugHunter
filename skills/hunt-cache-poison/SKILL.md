@@ -1,8 +1,8 @@
 ---
 name: hunt-cache-poison
-description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
+description: Hunting skill for cache poison vulnerabilities. Built from 11 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -244,6 +244,11 @@ Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Acces
 **Defense: Cache key includes full URL with query string**
 - Bypass: HTTP Parameter Pollution — some parsers take the first occurrence, caches key on full string; inject `?legit=1&param=evil` and cache stores it under `?legit=1&param=evil` but victim visits `?legit=1`
 - Bypass: Fat GET request — send body parameters that the backend processes but the cache ignores
+
+**Defense: Static assets assumed inert (object-storage origin behind a signing proxy)**
+- Signal: append `?response-content-type=text/html` (S3-style; some providers honour any `response-*` header, e.g. `response-content-disposition`, `Refresh`) to a static file URL — if the response header changes, the proxy signs client-supplied overrides.
+- Impact: JS/attachment served as renderable HTML (XSS with a gadget in the file's strings), open redirect via `Refresh`; and if the CDN leaves the override parameter out of the cache key, the poisoned variant is served to everyone requesting the plain URL.
+- Source: https://portswigger.net/research/pwned-as-intended (PortSwigger Research, 2026-12-12)
 
 **Defense: Short TTL / rapid cache purging**
 - Bypass: Automate re-poisoning; send the poison request in a loop just ahead of TTL expiry
