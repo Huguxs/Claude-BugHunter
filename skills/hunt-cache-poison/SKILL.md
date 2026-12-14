@@ -2,7 +2,7 @@
 name: hunt-cache-poison
 description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -208,6 +208,11 @@ True-Client-IP
 
 ### Origin header → ACAO cache poisoning
 Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Access-Control-Allow-Origin` and then cached: `curl -H "Origin: evil.example" URL -I` on two consecutive hits. A cached attacker/`*` ACAO breaks CORS for legit users (cache-DoS); a cached permissive ACAO enables cross-user data reads. Disclosed: reports/591302.
+
+### Response-override parameters on storage/CDN proxies (unkeyed)
+When a proxy signs object-storage requests (S3-compatible, e.g. `GetObject`) with its own credentials and forwards client query parameters, try `?response-content-type=text/html` and `?response-content-disposition=inline`. Some providers accept any `response-` prefixed parameter. If those parameters are not in the cache key, the altered response is stored and served to everyone: a harmless JS/text asset becomes HTML (pair with a script gadget such as an old AngularJS in the asset for execution). Confirm with `Via` / `X-Cache` / `Age` on a clean second request. Source: https://portswigger.net/research/pwned-as-intended (PortSwigger, 2026-12-12).
+
+Related edge signals from the same research: request headers that edge software treats as "internal-only" (e.g. `X-Envoy-*`) reachable when client-IP detection reads the proxy IP; vendor debug directives (`Pragma`-style) leaking internal variables or secrets in response headers. Look for response-header changes when sending such headers; see hunt-host-header and hunt-misc.
 
 ## Common Root Causes
 
