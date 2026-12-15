@@ -1,8 +1,8 @@
 ---
 name: hunt-cache-poison
-description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
+description: Hunting skill for cache poison vulnerabilities. Built from 11 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -326,6 +326,13 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Payload: origin-vs-cache delimiter/normalization disagreements (e.g. encoded path segments and static-suffix tricks) that cause the cache to store a dynamic/authenticated response under a static-looking key
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
+
+8. **PortSwigger Research — storage response-override parameters missing from the cache key** ([Pwned as intended](https://portswigger.net/research/pwned-as-intended))
+    - Subclass: unkeyed query parameter changes response headers (cache poisoning)
+    - Pattern: a Varnish cache in front of S3-compatible storage excluded `response-*` override parameters from the cache key, so a response with attacker-chosen Content-Type was stored and served to other users on the clean URL
+    - Root cause: parameters that alter the response are not part of the key; the signing proxy honours them for anonymous users
+    - Test: on static/storage URLs, add `?response-content-type=text/html`, then fetch the clean URL from another client and compare headers (`Age`, `X-Cache`)
+    - Year: 2026 — research writeup, no single bounty
 
 ---
 

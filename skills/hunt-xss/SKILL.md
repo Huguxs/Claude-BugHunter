@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 175 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 175
 ---
 
 ## Autonomous Testing Priority
@@ -345,6 +345,23 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
     - `PARAM` = the reflected parameter you found.
     - `CODES` = the comma-separated character codes of the JavaScript you want to run — **compute these yourself** (e.g. encode `x=alert(1)` by converting each character to its char code). `toString()` produces a string without quotes; `[].join` replaces `charAt`; `orderBy` invokes the filter; `fromCharCode(CODES)` rebuilds your payload from the codes.
 - Applies to **legacy AngularJS (<1.6)** only; modern frameworks (Angular 2+, React, Vue) are not affected.
+
+
+### Sanitizer-vs-browser parser differentials (PortSwigger, Dec 2026)
+Source: https://portswigger.net/research/hypertext-mischief-language — when a target runs an allowlist HTML sanitizer, test where its parser disagrees with the browser, not just which tags it lets through:
+| Signal (allowed by sanitizer) | Technique | Impact |
+|---|---|---|
+| `name` / `id` on elements | DOM clobbering: name an element after a native method (e.g. `getElementById`) or duplicate an `id` to build an HTMLCollection | Break host JS or reach attacker-chosen values, often a stepping stone to XSS |
+| `for` on `<label>` | Label jacking: label points at a host-page control outside the sanitized area | Click-triggered action on the host page |
+| Numeric entities | Oversized character references overflow the sanitizer's integer, so it decodes a different char than the browser | Filter/WAF evasion; can crash the scan (DoS) |
+| Self-closing serialization of `<textarea>` etc. | Browser ignores the `/`, element stays open and swallows following markup | Attribute/markup breakout from "safe" output |
+| Comment preservation enabled | Sanitizer's own comment cleanup re-joins fragments into a comment terminator it does not recognise | Escape from content already classified as comment |
+| `contenteditable` | Victim pastes attacker CSS into the region; CSS leaks token-like substrings | Token exfil (needs user paste) |
+| Template/foreign content (MathML/SVG) | Mutation XSS: raw text in `<style>` becomes live markup after re-parse in foreign content | Stored XSS past sanitizer |
+Hunt tip: diff the sanitized output with a real browser's re-serialization; browser-specific quirks (Safari, Firefox) need testing per engine. Report only with a working execution proof (see Gate 0).
+
+### Storage response-override parameters → XSS (PortSwigger, Dec 2026)
+Source: https://portswigger.net/research/pwned-as-intended — a proxy in front of object storage (S3-compatible) that signs requests itself can let anonymous callers use `response-content-type` / `response-content-disposition`-style query parameters. Test uploaded user files: add `?response-content-type=text/html` (and for non-AWS clones, any `response-*` header name). If the type flips, a harmless uploaded `.js`/text file renders as HTML on the storage origin, so pair it with an available script gadget (e.g. legacy AngularJS) for execution. Cross-link: unkeyed override params in a cache -> hunt-cache-poison.
 
 ---
 
