@@ -327,6 +327,13 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
 
+8. **PortSwigger Research — "Weaponizing documentation at scale"** ([source](https://portswigger.net/research/pwned-as-intended), Dec 2026)
+    - Subclass: operator/debug features of CDNs, proxies and storage gateways reachable from the internet; some responses are cached without the modifying input in the key
+    - Signals: storage-gateway proxies that forward `response-*` style query parameters (e.g. `response-content-type`) so a benign object is served as HTML, and a cache that ignores those parameters in its key; debug directives (e.g. `Pragma`-style) that leak internal variables or tokens; internal-only headers honoured because the edge sees a proxy IP instead of the client IP
+    - Test: add each override parameter / debug header one at a time, diff the response, then check from a clean client whether the altered response is served from cache
+    - Root cause: trust boundary misjudged; response-altering parameters absent from the cache key
+    - Year: 2026 — methodology research (no single bounty)
+
 ---
 
 ## Related Skills & Chains
