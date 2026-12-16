@@ -282,6 +282,17 @@ Every automated hit is a lead, not a finding. Reproduce 5a/5b in a browser.
 - **Sensitive data requirement.** A readable `/api/health` is not High. Tie the
   read to PII, tokens, secrets, or financial data to justify severity.
 
+**Trusted insecure-protocol origins (`http://` subdomain in the allowlist):**
+The policy trusts an HTTP-only sibling origin, so the attack needs XSS on that
+origin loaded as a top-level page. Browsers' HTTPS-First upgrades normally
+break this; PortSwigger documented a Chrome race (two checks looking at
+different navigations, so a pending back/forward in another frame skips the
+upgrade and the warning) that restored plain-HTTP top-level loads
+([source](https://portswigger.net/research/racing-past-https-first), Dec 2026).
+Report the allowlisted `http://` origin as a finding on its own, but prove
+exploitability in a current browser build and state the version; the browser
+bug is a separate, patchable precondition.
+
 **Severity:**
 - Reflects attacker origin + creds + sensitive body, browser-proven: High
 - Pre-flight authorizes attacker-origin state change on sensitive action: High

@@ -54,6 +54,20 @@ Use a unique string as CANARY (something distinct to this test run). **Proof:** 
 
 Confirmed when your injected tag appears in the response body with literal `<` angle brackets (not HTML-encoded). A safe app renders `&lt;b&gt;CANARY&lt;/b&gt;`; a vulnerable app renders `<b>CANARY</b>`.
 
+## When a sanitizer is in the way (parser differentials)
+
+If tags survive but scripts do not, the app probably runs a sanitizer. Test where
+its parse tree differs from the browser's ([PortSwigger, Dec 2026](https://portswigger.net/research/hypertext-mischief-language)):
+- allowed `id`/`name` attributes → DOM clobbering of globals the page reads;
+  `<label for=...>` pointing outside the sanitized region can trigger other elements
+- oversized numeric character references (decoder overflow or crash)
+- comments the sanitizer rewrites so a new terminator appears; self-closing
+  non-void tags that leave the browser in a raw-text state
+- MathML/SVG foreign-content namespace confusion and mutation XSS on reparse
+- `contenteditable` allowed → paste-based CSS exfiltration of tokens in the DOM
+Non-default config (e.g. preserving comments) often matters more than library
+version. Escalate with `hunt-xss` / `hunt-dom`.
+
 ## Distinguishing HTML Injection from XSS
 
 - HTML injection: `<b>text</b>` renders as **text** in the browser — no JS execution needed.
