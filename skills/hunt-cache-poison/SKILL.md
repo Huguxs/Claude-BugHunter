@@ -327,6 +327,12 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
 
+8. **PortSwigger Research — Object-storage response-header override params behind a cache** ([Weaponizing documentation at scale](https://portswigger.net/research/pwned-as-intended))
+    - Subclass: documented-feature abuse; S3-compatible storage lets query parameters set response headers (Content-Type, Content-Disposition, etc.) and a fronting proxy signs them with its own credentials
+    - Signal: add a response-override query parameter to a file URL on a bucket/CDN host and watch whether the response headers change; then check whether the cache key ignores that parameter (a clean URL then returns your modified response to other users)
+    - Root cause: override parameters not allowlisted at the signer, and not part of the cache key
+    - Year: 2026 — methodology research, no single bounty
+
 ---
 
 ## Related Skills & Chains
