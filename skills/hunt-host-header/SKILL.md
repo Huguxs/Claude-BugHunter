@@ -224,6 +224,13 @@ done
 
 ---
 
+### Phase 5b — Trusted internal headers & edge debug directives
+Source: [PortSwigger, "Weaponizing documentation at scale" (2026)](https://portswigger.net/research/pwned-as-intended) — behaviours that work as documented but were never meant to be client-reachable.
+- **Envoy-style internal trust:** if the proxy classifies "internal" by the immediate peer IP (its own private hop) rather than the real client, external requests may carry internal control headers (retry/timeout controls, internal-routing hints) through to the app. Probe for status/timing/body diffs when adding such headers; impact ranges from resource exhaustion to internal-service fingerprinting and blind XSS in admin pages (check scope before reporting).
+- **CDN debug directives:** debug/trace values in `Pragma` (or vendor debug headers) can echo internal variables, stack traces or tokens. Treat any leaked "token" as an opaque credential and test where it is accepted (sibling/test hosts).
+- **Method:** mine HTTP header names from public code, run them through Param Miner-style discovery, diff headers/status/timing/body; validate each hit independently before reporting.
+- Cross-ref: `hunt-cache-poison` (override params + cache key), `hunt-ssrf` (URL built by string concatenation → credential-in-URL host confusion).
+
 ## Chain Table
 
 | Finding | Chain to | Impact |

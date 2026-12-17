@@ -301,6 +301,7 @@ curl -sk "https://target.com/page" | grep -i "evil.com"
 - **Attribute quoting variations:** `onmouseover=alert(1)` without quotes, backtick delimiters
 - **HTML entity encoding:** `&#106;avascript:` or `&#x6A;avascript:` in href values
 - **Protocol variations:** `javascript:`, `vbscript:`, `data:text/html`
+- **Parser/serializer disagreement checklist** ([PortSwigger, "HyperText Mischief Language" (2026)](https://portswigger.net/research/hypertext-mischief-language)): test sanitizers for (a) allowed `name`/`id`/`for` enabling DOM clobbering or label-click activation of host-page controls; (b) oversized numeric character references that wrap in the sanitizer but map to U+FFFD in browsers; (c) empty `<textarea/>` serialized self-closed, swallowing following markup; (d) comment preservation with conditional-comment fragments whose removal forges a comment terminator; (e) MathML/SVG `annotation-xml` `encoding` tricks (browser-specific) flipping HTML vs foreign parsing; (f) allowed `contenteditable` as a paste target for CSS-based token exfiltration. Fix direction: re-validate after serialization, fail closed on parser errors.
 
 **Filter Evasion:**
 ```html
