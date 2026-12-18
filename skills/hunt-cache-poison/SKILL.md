@@ -1,8 +1,8 @@
 ---
 name: hunt-cache-poison
-description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
+description: Hunting skill for cache poison vulnerabilities. Built from 12 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 10
 ---
 
 ## Crown Jewel Targets
@@ -209,6 +209,12 @@ True-Client-IP
 ### Origin header → ACAO cache poisoning
 Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Access-Control-Allow-Origin` and then cached: `curl -H "Origin: evil.example" URL -I` on two consecutive hits. A cached attacker/`*` ACAO breaks CORS for legit users (cache-DoS); a cached permissive ACAO enables cross-user data reads. Disclosed: reports/591302.
 
+### Response-override parameters outside the cache key (storage-backed origins)
+If the origin is (or proxies to) object storage, test documented `response-*` override parameters (S3-style `response-content-type`, `response-content-disposition`; some providers reflect any `response-<header>`). When a proxy signs requests on the client's behalf, these become attacker-controlled. Check whether the cache key ignores them: poison `?response-content-type=text/html` once, then fetch the clean URL. A script asset served as HTML turns a benign file into an XSS carrier. Source: https://portswigger.net/research/pwned-as-intended
+
+### `No-Vary-Search` upgrades reflected → stored XSS (Chromium)
+If you control a response header (header injection) on a path that reflects a query parameter, inject `No-Vary-Search` plus a long `Cache-Control`. Chrome's disk cache then serves the poisoned response for ANY query string on that path, surviving restarts. The cache key includes cross-site navigation state, so it hits victims arriving from external links, not typed/same-site visits. Source: https://portswigger.net/research/response-header-injection
+
 ## Common Root Causes
 
 1. **CDN misconfiguration — caching based on URL path only.** Engineers configure cache rules like "cache everything matching `*.js`" without realizing the path can be appended to dynamic routes. The origin server ignores the extra path segments, but the CDN uses them as cache keys.
@@ -326,6 +332,14 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Payload: origin-vs-cache delimiter/normalization disagreements (e.g. encoded path segments and static-suffix tricks) that cause the cache to store a dynamic/authenticated response under a static-looking key
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
+
+8. **PortSwigger Research — "Pwned as Intended" (Dec 2026)** ([writeup](https://portswigger.net/research/pwned-as-intended))
+    - Subclass: documented override/debug features exposed to external clients; override parameters absent from the cache key (Varnish in front of signed S3 GetObject)
+    - Signal: parameters that change the response but not the cache key; CDN debug directives (e.g. `Pragma`-triggered diagnostics) leaking internal variables
+    - Root cause: layered components each trust the others; vendor docs describe features that were never meant to face untrusted clients
+
+9. **PortSwigger Research — "What damage can you do with response header injection?" (Dec 2026)** ([writeup](https://portswigger.net/research/response-header-injection))
+    - Subclass: header injection chained with caching (`No-Vary-Search`), covered in the section above; see also `hunt-misc` for the injection primitives
 
 ---
 
