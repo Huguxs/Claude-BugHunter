@@ -1,8 +1,8 @@
 ---
 name: hunt-misc
-description: Hunting skill for misc vulnerabilities. Built from 225 public bug bounty reports. Use when hunting misc on any target.
+description: Hunting skill for misc vulnerabilities. Built from 226 public bug bounty reports. Use when hunting misc on any target.
 sources: github, hackerone_public
-report_count: 225
+report_count: 226
 ---
 
 ## Crown Jewel Targets
@@ -113,6 +113,14 @@ curl -v "https://target.com/redirect?url=https://evil.com%0d%0aSet-Cookie:%20ses
 # Test in pitchfork/Rack apps — inject via query param reflected in Location header
 curl -v "https://shop.myshopify.com/login?return_to=%0d%0aContent-Type:%20text/html%0d%0a%0d%0a<script>alert(1)</script>"
 ```
+
+**Header-injection impact beyond "low" (do not stop at a reflected header):**
+- Filter only blocks `\r\n`? Try a bare `\n` (`%0a`): Firefox accepts it as a line terminator on HTTP/1.1 (HTTP/2/3 reject newlines in values).
+- Reporting headers give silent exfiltration: `Reporting-Endpoints`/`Report-To` + a report-only CSP with `report-sample` (leaks first chars of inline scripts), report-only Trusted Types (leaks strings reaching DOM sinks), or `Connection-Allowlist-Report-Only` (every outbound URL, query strings included).
+- Persistence: NEL (`Network-Error-Logging` + `Report-To`, huge `max_age`, `success_fraction: 1.0`) keeps logging full URLs (reset/access tokens) after the header is gone.
+- Session fixation that actually works: `Clear-Site-Data` first, then `Set-Cookie` (Safari needs HTTPS). If the app rotates the session at login you get login-CSRF instead.
+- Escaped reflection still exploitable: inject `Content-Encoding` (value is escaped before compression, so the HTML-escaping sees no `<`), or a second `Content-Type` (Chrome keeps the last parsable one; `text/html;x="` swallows a following server value).
+- Chain with `hunt-cache-poison` (`No-Vary-Search` → stored XSS). Source: https://portswigger.net/research/response-header-injection
 
 **Privilege escalation via invitation bypass:**
 ```bash

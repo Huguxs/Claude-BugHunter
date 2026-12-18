@@ -2,7 +2,7 @@
 name: hunt-host-header
 description: "Hunt Host Header Injection — password reset poisoning → ATO, web cache poisoning via unkeyed Host/X-Forwarded-Host, routing-based SSRF (Host picks upstream → cloud metadata/internal services), path-override SSRF/ACL-bypass (X-Original-URL/X-Rewrite-URL), OAuth redirect_uri/issuer poisoning, and absolute-URL link poisoning in emails. High to Critical when it reaches ATO or mass cache poisoning. Built on public Host-header research (PortSwigger 'Practical web cache poisoning' + James Kettle, and the classic password-reset-poisoning class). Use on any forgot-password flow, CDN/reverse-proxy-fronted app, OAuth/OIDC endpoint, or absolute-URL-in-email feature."
 sources: portswigger_research, hackerone_public
-report_count: 16
+report_count: 17
 ---
 
 # HUNT-HOST-HEADER — Host Header Injection
@@ -221,6 +221,10 @@ for H in "${HOST_HEADERS[@]}"; do
     | grep -iE "location|x-cache|cf-cache|age|set-cookie"
 done
 ```
+
+### Internal / debug headers trusted because of proxy IP classification
+
+Some proxies decide "internal vs external" from the peer IP rather than the real client, so they forget to strip internal headers. Probe: send documented internal headers (e.g. Envoy `x-envoy-*` retry/timeout controls, CDN debug directives such as `Pragma` debug values) from outside and diff behaviour — retry/timeout changes, extra debug headers, stack traces. Leaked tokens or trace keys from debug output can unlock staging origins or edge-script tracing. Look at error/failover paths first: they often build URLs or HTML from user input (SSRF/XSS). Source: https://portswigger.net/research/pwned-as-intended
 
 ---
 
