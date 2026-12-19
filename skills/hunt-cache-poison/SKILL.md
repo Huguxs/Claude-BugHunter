@@ -1,8 +1,8 @@
 ---
 name: hunt-cache-poison
-description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
+description: Hunting skill for cache poison vulnerabilities. Built from 12 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 10
 ---
 
 ## Crown Jewel Targets
@@ -208,6 +208,11 @@ True-Client-IP
 
 ### Origin header → ACAO cache poisoning
 Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Access-Control-Allow-Origin` and then cached: `curl -H "Origin: evil.example" URL -I` on two consecutive hits. A cached attacker/`*` ACAO breaks CORS for legit users (cache-DoS); a cached permissive ACAO enables cross-user data reads. Disclosed: reports/591302.
+
+### Infra override/debug inputs and `No-Vary-Search` (PortSwigger Research, Dec 2026)
+Two extra unkeyed-input families worth a quick probe on CDN/proxy/storage-fronted targets:
+- **Edge/storage override parameters.** Storage gateways and CDNs often honor query parameters or headers meant for internal use — e.g. S3-style `response-content-type` / `response-*` params that rewrite response headers, vendor debug directives (Pragma-style) and `X-<proxy>-*` internal headers. If a proxy signs or forwards client-supplied params and the cache key ignores them, a JS file served as `text/html` (or a reflected `Refresh`/redirect header) is cached for everyone. Method: build candidate header/param lists (Param Miner, names mined from public code), diff responses with/without each, then check whether the variant is served to a clean request. Debug headers that leak internal variables/tokens are a separate finding. Source: https://portswigger.net/research/pwned-as-intended
+- **Response header injection → persistent reflected XSS.** If you can inject a header (CRLF, or bare `\n` on HTTP/1.1 in Firefox), injecting `No-Vary-Search` plus a long `Cache-Control` makes Chrome's disk cache ignore query strings for that path, so a reflected XSS on it fires for any query string until expiry. See `hunt-xss` (header-injection chain). Source: https://portswigger.net/research/response-header-injection
 
 ## Common Root Causes
 
