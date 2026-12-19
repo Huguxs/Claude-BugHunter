@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 175 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 175
 ---
 
 ## Autonomous Testing Priority
@@ -427,6 +427,13 @@ XSS as a standalone finding gets paid at Low-Medium on mature programs. Real pay
 - **C.** Privileged viewer's session executes the payload in their authenticated context — XHR to admin-only endpoints, role-change of attacker, secret exfil from admin-only panels.
 - **Impact:** Privilege escalation from low-priv user to admin via stored XSS — attacker promotes themselves on the privileged user's behalf.
 - **Real shape:** GitLab/Jira/Confluence markdown-XSS-to-admin-priv-esc class; common payout pattern is High (privilege escalation severity bump over standalone stored XSS).
+
+### Chain 7 — Response Header Injection (not just body reflection) → XSS / Data Leak / Persistence
+A reflected value landing in a response *header* is underrated; test it even when the body is escaped. Source: https://portswigger.net/research/response-header-injection
+- **Filter gap:** CRLF-only filters miss a bare `\n` (Firefox splits on it); only works over HTTP/1.1.
+- **`Content-Encoding` injection:** if the body is HTML-escaped but you can set `Content-Encoding` (gzip/deflate/br), Chrome's lenient decoders decompress the escaped bytes into markup, bypassing escaping (needs a crafted stream; the server's fixed prefix may need to be part of the deflate stream). Duplicate/odd `Content-Type` (unclosed quote param, odd `charset`) can also break escaping.
+- **No-body-needed impacts:** report-only CSP with `report-sample` and `Reporting-Endpoints` leaks the first chars of inline scripts (CSRF tokens); report-only Trusted Types reports DOM-sink strings; `NEL` + `Report-To` (long `max_age`) persists and leaks full URLs/query tokens; `Clear-Site-Data` before a pre-login cookie → session fixation/login CSRF; `Link: rel=stylesheet` → CSS injection.
+- Chain with `hunt-cache-poison` (`No-Vary-Search`) to make reflected injection persistent.
 
 ### Operator-level pattern
 
