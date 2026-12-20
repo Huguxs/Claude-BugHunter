@@ -1,8 +1,8 @@
 ---
 name: hunt-misc
-description: Hunting skill for misc vulnerabilities. Built from 225 public bug bounty reports. Use when hunting misc on any target.
+description: Hunting skill for misc vulnerabilities. Built from 226 public bug bounty reports. Use when hunting misc on any target.
 sources: github, hackerone_public
-report_count: 225
+report_count: 226
 ---
 
 ## Crown Jewel Targets
@@ -225,6 +225,7 @@ dig TXT rubylang.org | grep spf
 | PAT scope enforcement | Find endpoints that check scope at the collection level but not on individual sub-resources; test legacy API versions |
 | Token revocation on user removal | Revoke at the org level but not at the app/installation level; test cross-installation token reuse |
 | Input sanitization on header values | Try `%0d%0a`, `\r\n`, `\u000d\u000a`, null bytes followed by CRLF; test middleware version-specific parsing |
+| Filter blocks CRLF only | Try a bare `\n` (LF): Firefox splits header lines on it over HTTP/1.1 (HTTP/2/3 reject newlines in values, so test the HTTP/1.1 path) |
 | Restricting internal API to localhost | Find SSRF vector (Sentry URL, webhook URL) to make server call the internal endpoint on your behalf |
 | ReDoS regex hardening | Try different anchor points — if `#` is patched, try `?`, `%`, or other RFC-special characters that trigger backtracking |
 | Dependency pinning | Change package names slightly (typosquatting) or target internal package names that aren't published to public registry |
@@ -287,6 +288,18 @@ A checklist tells you what to look for one bug at a time. Senior work composes p
 - **C.** Cache stores the poisoned response for the full max-age. Every CDN-edge visitor in the affected geo receives the attacker's `Set-Cookie` or attacker-controlled body.
 - **Impact:** Cross-customer XSS / session fixation at full CDN scale; persistent until cache TTL expires; affects every visitor to that path.
 - **Real shape:** GitLab CRLF + cache poisoning chain (H1 #1160407 / Iustin Ladunca, 2021); Rack 3 behavioural-change ecosystem advisories (2022-2023). Pairs with `hunt-cache-poison` citation #7 and #10 (Akamai hop-by-hop class).
+
+### Chain 3b — Header Injection Without a Body: Pick the Header by Browser Feature
+
+When CRLF/LF injection only reaches *response headers* (no body split), the impact comes from what the browser does with the injected header. Per PortSwigger's 2026 review ([source](https://portswigger.net/research/response-header-injection)), try:
+
+- **Persistent exfil:** inject a `NEL` policy with huge `max_age` and `success_fraction` 1.0 plus a reporting endpoint — every later request to the origin (URLs with tokens included) is reported to you until the site overrides the policy or the user clears data. Needs HTTPS, no intercepting proxy.
+- **Leak without XSS (Chrome):** report-only `Content-Security-Policy` with `report-sample`, report-only Trusted Types, or a report-only connection allowlist send script prefixes, DOM-sink strings or full URLs to your endpoint while the page keeps working.
+- **Session fixation / login CSRF:** `Clear-Site-Data` then `Set-Cookie` in a two-response sequence (Safari); check whether the app rotates session IDs at login.
+- **Persistent reflected XSS:** `No-Vary-Search` makes Chrome's cache ignore query strings, so a cached payload response is served for any query on that path.
+- **Style injection:** `Link: <data:...>; rel=stylesheet` is honoured by Firefox.
+- **XSS past output escaping:** if you control `Content-Encoding` and part of the body, the escaper runs before decompression; lenient decoders (gzip/deflate/brotli) can reconstruct a payload from escape-surviving bytes. Also test duplicate/quoted `Content-Type` (Chrome uses the last parsable value).
+- Report the *demonstrated* impact (e.g. captured token URL via NEL), not just "header injection". Cross-ref `hunt-xss` and `hunt-cache-poison`.
 
 ### Chain 4 — SAML XSW + Parser Differential → Admin Claim Injection → SSO ATO
 

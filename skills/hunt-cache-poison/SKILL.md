@@ -2,7 +2,7 @@
 name: hunt-cache-poison
 description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -252,6 +252,12 @@ Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Acces
 **Defense: `Cache-Control: private` on sensitive endpoints**
 - Bypass: Check if CDN respects this header (some CDNs ignore it if an admin has overridden cache rules globally)
 - Bypass: Find adjacent cacheable endpoints that reflect the same sensitive data
+
+**Defense: "Internal-only" edge features (debug headers, response-override params, internal routing headers)**
+- Signal: unusual request headers/directives yield debug or trace headers in the response; the proxy trusts a request as internal based on the upstream IP and forwards internal-only headers from outside.
+- Bypass: where a proxy signs object-storage requests with its own credentials, response-override query parameters (content type, disposition, cache behaviour) can be set by any client; if those parameters are not in the cache key, the altered response is served to other users. Test with a unique cache-buster and verify from a clean client.
+- Also check edge scripts that build upstream URLs from user input (unintended hosts/schemes) and shared failover-storage paths between tenants.
+- Source: PortSwigger Research, "Weaponizing documentation at scale" (Dec 2026) — https://portswigger.net/research/pwned-as-intended
 
 ---
 
