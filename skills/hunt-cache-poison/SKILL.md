@@ -253,6 +253,10 @@ Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Acces
 - Bypass: Check if CDN respects this header (some CDNs ignore it if an admin has overridden cache rules globally)
 - Bypass: Find adjacent cacheable endpoints that reflect the same sensitive data
 
+**Defense: "Reflected header injection is low severity"**
+- Signal: if a response header value is attacker-controlled, check whether the response is cacheable and whether the browser honours cache-related response directives that widen the cache key. A reflected issue can then persist across visits, i.e. behave like a stored one. Report the persistence, not the bare injection. Source: https://portswigger.net/research/response-header-injection (PortSwigger Research, 2026-12).
+- Signal: cloud-storage or proxy "response override" query parameters that are signed by the proxy but missing from the cache key are an unkeyed-input candidate. Source: https://portswigger.net/research/pwned-as-intended (2026-12). See also `hunt-cloud-misconfig`.
+
 ---
 
 ## Gate 0 Validation

@@ -172,6 +172,10 @@ No CVE assigned specifically to AWS RUM as of 2026-05. The attack class is docum
 - **Datadog Security Labs — "Following AWS Logs Backwards: Cognito Identity Pool Abuse" (2024)** — telemetry showing real-world abuse rates. [securitylabs.datadoghq.com](https://securitylabs.datadoghq.com/articles/abusing-aws-cognito-misconfigurations/)
 - **aws-observability/aws-rum-web GitHub issues #213, #404** — community discussion of the bundled-snippet security model. [github.com/aws-observability/aws-rum-web](https://github.com/aws-observability/aws-rum-web/issues)
 
+### Documented-but-exposed edge features (2026-12)
+
+CDN, proxy and storage layers ship documented features meant for internal use. Probe for them on edge-fronted targets: query parameters that override response headers on signed storage requests, internal-only request headers a proxy fails to strip when it misreads the client IP, and debug directives that return internal values. Impact is usually auth bypass to non-public environments, XSS via served content type, or cache effects (see `hunt-cache-poison`). Validate with a unique marker and a clean-session read-back. Source: https://portswigger.net/research/pwned-as-intended (PortSwigger Research).
+
 ### Validation checklist (before reporting)
 
 1. Extract `identityPoolId` from page source.
