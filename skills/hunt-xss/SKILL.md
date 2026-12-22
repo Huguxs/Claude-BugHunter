@@ -1,8 +1,8 @@
 ---
 name: hunt-xss
-description: Hunting skill for xss vulnerabilities. Built from 174 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
+description: Hunting skill for xss vulnerabilities. Built from 175 public bug bounty reports. Use when hunting xss on any target. For markup injection that reflects raw HTML but does NOT execute JavaScript (no `<script>`/event-handler execution), see hunt-html-injection — escalate here once script execution is possible.
 sources: github, hackerone_public
-report_count: 174
+report_count: 175
 ---
 
 ## Autonomous Testing Priority
@@ -427,6 +427,16 @@ XSS as a standalone finding gets paid at Low-Medium on mature programs. Real pay
 - **C.** Privileged viewer's session executes the payload in their authenticated context — XHR to admin-only endpoints, role-change of attacker, secret exfil from admin-only panels.
 - **Impact:** Privilege escalation from low-priv user to admin via stored XSS — attacker promotes themselves on the privileged user's behalf.
 - **Real shape:** GitLab/Jira/Confluence markdown-XSS-to-admin-priv-esc class; common payout pattern is High (privilege escalation severity bump over standalone stored XSS).
+
+### Chain 7 — Response Header Injection → XSS Through Escaped Output / Client-Side Logger (PortSwigger, 2026)
+
+Source: [PortSwigger Research, "What damage can you do with response header injection?"](https://portswigger.net/research/response-header-injection). When user input lands in a response header (CR/LF or bare LF not stripped), the body being HTML-escaped no longer protects you:
+- **`Content-Encoding` injection** — the browser decompresses the body AFTER the server escaped it. Compressed bytes need not contain `< > " ' &`, so a crafted brotli/gzip/deflate stream decodes into markup. Chrome's decoders are lenient (ignored gzip checksum/trailing data, deflate raw-mode fallback), which makes crafting feasible. Easiest when your input starts the body (brotli) or follows a fixed known prefix (raw deflate).
+- **`Content-Type` / charset injection** — forcing `text/html` over a JSON response (Chrome uses the last parseable duplicate; an unclosed quote in an injected parameter can swallow the real type), or a charset like ISO-2022-JP to defeat escaping.
+- **No-script data theft** — report-only CSP with `report-sample` leaks the first ~40 chars of each inline script/handler; report-only Trusted Types leaks sink names + string prefixes; `NEL` + `Report-To` installs a long-lived logger that sends full URLs (tokens in query strings) of later requests to an HTTPS collector (needs valid cert, CORS-preflight answer; `success_fraction=1`).
+- **Session tricks** — injected `Clear-Site-Data` before a fixed `Set-Cookie` enables fixation / login CSRF.
+- Cache persistence variant → `hunt-cache-poison` (`No-Vary-Search`).
+Signal: escaped reflection in the body AND a header that echoes input. Report the header injection itself with the strongest working impact above.
 
 ### Operator-level pattern
 

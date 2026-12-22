@@ -259,6 +259,7 @@ Every automated hit is a lead, not a finding. Reproduce 5a/5b in a browser.
 | Trusted subdomain has XSS | hunt-xss → run 5a from trusted origin | Reliable credentialed read |
 | Dangling trusted subdomain | hunt-subdomain takeover → host 5c there | Full credentialed read |
 | postMessage no/loose origin check | hunt-dom: inject iframe, send crafted message | DOM XSS / client auth bypass |
+| Origin trusts an HTTP-only subdomain/origin | Force a plain-HTTP top-level load (MITM, or browser HTTPS-upgrade bypass such as the 2026 Chrome HTTPS-First race, [PortSwigger](https://portswigger.net/research/racing-past-https-first)) → script on that origin → credentialed read | Credentialed read via a downgrade; don't allowlist `http://` origins |
 
 ---
 
