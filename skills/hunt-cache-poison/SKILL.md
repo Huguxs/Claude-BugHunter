@@ -2,7 +2,7 @@
 name: hunt-cache-poison
 description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -252,6 +252,10 @@ Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Acces
 **Defense: `Cache-Control: private` on sensitive endpoints**
 - Bypass: Check if CDN respects this header (some CDNs ignore it if an admin has overridden cache rules globally)
 - Bypass: Find adjacent cacheable endpoints that reflect the same sensitive data
+
+**Defense: reflected XSS "only" reachable via a query parameter (not cached)**
+- Bypass: if any user input lands in a response *header* (CRLF or bare `\n` injection — Firefox accepts bare LF over HTTP/1.1), inject `No-Vary-Search` plus a long `Cache-Control` lifetime. Chrome then serves the stored reflected-XSS response for any query string on that path, including after restart, turning it into a persistent XSS. The cache key includes whether the navigation was cross-site, so victims arriving from external links (email, social) are the ones hit. Verify from a second profile; report as stored-XSS-equivalent only if that works. Source: [PortSwigger — response header injection](https://portswigger.net/research/response-header-injection) (Dec 2026). Cross-ref `hunt-xss`.
+- Same research: injected `NEL` + `Report-To` (huge `max_age`, `success_fraction` 1.0) installs a persistent URL logger leaking tokens in query strings; treat any header-injection hit as more than "low".
 
 ---
 

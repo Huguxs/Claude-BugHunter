@@ -2,7 +2,7 @@
 name: hunt-host-header
 description: "Hunt Host Header Injection — password reset poisoning → ATO, web cache poisoning via unkeyed Host/X-Forwarded-Host, routing-based SSRF (Host picks upstream → cloud metadata/internal services), path-override SSRF/ACL-bypass (X-Original-URL/X-Rewrite-URL), OAuth redirect_uri/issuer poisoning, and absolute-URL link poisoning in emails. High to Critical when it reaches ATO or mass cache poisoning. Built on public Host-header research (PortSwigger 'Practical web cache poisoning' + James Kettle, and the classic password-reset-poisoning class). Use on any forgot-password flow, CDN/reverse-proxy-fronted app, OAuth/OIDC endpoint, or absolute-URL-in-email feature."
 sources: portswigger_research, hackerone_public
-report_count: 16
+report_count: 17
 ---
 
 # HUNT-HOST-HEADER — Host Header Injection
@@ -221,6 +221,14 @@ for H in "${HOST_HEADERS[@]}"; do
     | grep -iE "location|x-cache|cf-cache|age|set-cookie"
 done
 ```
+
+### Phase 5b — "Pwned as intended": internal headers & debug directives
+
+Beyond Host-style headers, sweep a large header-name list (mined from open-source code, ranked by frequency) with Param Miner and diff responses. Signals worth chasing, per [PortSwigger — Weaponizing documentation at scale](https://portswigger.net/research/pwned-as-intended) (Dec 2026):
+- **Proxy classifies you as internal** (it sees the upstream proxy's private IP, not yours), so `X-Envoy-*`-style headers are not stripped: a made-up header echoing a request ID, or timeouts/retries changing status. Impact: retry amplification, service fingerprinting by timing, blind XSS in admin stats pages.
+- **CDN debug directives** (e.g. a `Pragma` value that returns debug response headers): look for leaked variables, origin hostnames, and tokens that are really reusable secrets (replay as `Authorization` against dev sites).
+- **Storage response-override params** (`response-content-type`, `response-content-disposition`, any `response-*`) passed through a signing proxy: force inline HTML from an uploaded file, inject headers, and check whether the override is excluded from the cache key (poisoning). Cross-ref `hunt-cache-poison`, `hunt-file-upload`.
+- An AI "worker + independent validator" loop is useful to triage diffs, but a human must work out what odd secrets/variables mean before claiming impact.
 
 ---
 
