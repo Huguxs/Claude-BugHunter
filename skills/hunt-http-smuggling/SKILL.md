@@ -2,7 +2,7 @@
 name: hunt-http-smuggling
 description: "Hunt HTTP request smuggling (CL.TE, TE.CL, H2.CL, H2.TE). Cause: front-end proxy and back-end server disagree on where one request ends and the next begins (Content-Length vs Transfer-Encoding header parsing inconsistency). CL.TE: front-end uses CL, back uses TE → smuggle by sending TE: chunked but with body that fits CL count. TE.CL: opposite. H2.CL: HTTP/2 downgrade, smuggle CL into HTTP/1.1 back-end. Detection tools: Burp HTTP Request Smuggler extension, smuggler.py, h2csmuggler. Confirm: time-delay technique (smuggled GET with 30s timeout) — if front-end returns slow on next victim request, smuggling works. Validate: cache poisoning chain (smuggle request that gets cached for victim), credential theft (smuggle X-Forwarded-For override that captures next user's cookies), bypass auth (smuggled internal-path request). Real paid examples from major CDN deployments. Use when hunting H1 paid programs running CDN+origin stacks, when targeting load balancer / WAF bypass."
 sources: hackerone_public, cve_database, portswigger_research, public_research
-report_count: 12
+report_count: 13
 ---
 
 ## 17. HTTP REQUEST SMUGGLING
@@ -72,6 +72,16 @@ Tools that send HTTP/2 raw frames (Burp Pro's HTTP Request Smuggler extension, `
 
 ### Mass credential harvesting — the "collector gadget"
 The highest-impact smuggling outcome needs no per-victim interaction. Instead of blindly poisoning the queue, smuggle a request aimed at a **back-end handler that echoes the full request** — a search endpoint that reflects headers, or a redirect that mirrors the request line. The next victim's headers (`Cookie`, `Authorization`, `X-Access-Token`) get attributed to your smuggled request, and the reflecting handler returns them **in a response you read**. Repeated on a busy keep-alive socket, this harvests live credentials from arbitrary users at scale — and it works even through a CDN (Akamai/Cloudflare) when the CDN↔origin hop desyncs. Chains to `hunt-ato`.
+
+---
+
+### CRLF injection into the upstream request (proxy-side desync)
+A different root cause than CL/TE parsing: the front-end itself writes attacker bytes into the request it forwards. Classic case is an Nginx `proxy_pass` built from `$uri`/`$document_uri` (decoded path, so `%0d%0a` becomes real line breaks upstream); also check proxy-set upstream headers derived from client input and non-path sinks such as a cookie reflected into the request line. OpenResty/Tengine inherit it.
+- **Fingerprint injection cheaply** by the backend's canned status: injected bogus HTTP version → 505, injected `Transfer-Encoding` → 501, injected `Expect` → 417 (+ `Connection: close`, no double line break needed). Timeouts on an incomplete body confirm CL.TE.
+- **Escalations:** request splitting / response-queue poisoning (extra responses reach wrong users); HEAD over-read (+ `Range` to size it) to stack a controlled response; `Expect: 100-continue` to read tunnelled responses blind and to skip stripping of internal response headers.
+- **Connection- or IP-locked desync** is still exploitable by having the victim's own browser fire it (fetch / navigation / iframes), which can deliver XSS or a stacked `Set-Cookie`. Test it only against your own accounts.
+- Fix guidance for the report: no `$uri` in `proxy_pass`/`return`, HTTP/2 to the origin.
+Source: https://portswigger.net/research/crlf-powered-desync-attacks (PortSwigger Research, 2026). Chains to `hunt-misc` (header injection) and `hunt-cache-poison`.
 
 ---
 

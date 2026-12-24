@@ -2,7 +2,7 @@
 name: hunt-misc
 description: Hunting skill for misc vulnerabilities. Built from 225 public bug bounty reports. Use when hunting misc on any target.
 sources: github, hackerone_public
-report_count: 225
+report_count: 226
 ---
 
 ## Crown Jewel Targets
@@ -113,6 +113,18 @@ curl -v "https://target.com/redirect?url=https://evil.com%0d%0aSet-Cookie:%20ses
 # Test in pitchfork/Rack apps — inject via query param reflected in Location header
 curl -v "https://shop.myshopify.com/login?return_to=%0d%0aContent-Type:%20text/html%0d%0a%0d%0a<script>alert(1)</script>"
 ```
+
+**Response header injection — raise the impact (don't stop at Set-Cookie):**
+Source: https://portswigger.net/research/response-header-injection (PortSwigger Research, 2026).
+| Goal | Injected header (browser) | Effect |
+|---|---|---|
+| Bypass CRLF-only filter | bare `\n` (Firefox, HTTP/1.1 only) | still splits headers; H2/H3 reject newlines |
+| Silent data theft | `Reporting-Endpoints` + report-only CSP with `report-sample` / Trusted Types / Connection-Allowlist | reports inline-script prefixes, DOM-sink strings, outbound URLs to a collector |
+| Persistent URL logging | `NEL` + `Report-To`, huge `max_age`, `success_fraction=1` (Chrome, HTTPS) | logs every later request URL (query-string tokens) until cleared |
+| Reflected → persistent XSS | `No-Vary-Search` + cache lifetime (Chrome) | poisoned entry served for any query string |
+| Session fixation | `Clear-Site-Data` before Set-Cookie (Safari) | defeats scoped-cookie / localStorage leftovers |
+| XSS despite HTML escaping | `Content-Encoding: gzip/br/deflate` | browser decompresses the "escaped" body; lenient decoders accept crafted streams |
+Check which security headers the app does NOT set, then see what reflection lets you add. Also try overriding `Content-Type`/charset when duplicates are joined. Chains to `hunt-cache-poison` and `hunt-xss`.
 
 **Privilege escalation via invitation bypass:**
 ```bash
