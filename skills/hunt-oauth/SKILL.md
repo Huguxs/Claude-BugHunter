@@ -1,8 +1,8 @@
 ---
 name: hunt-oauth
-description: Hunting skill for oauth vulnerabilities. Built from 19 public bug bounty reports. Use when hunting oauth on any target.
+description: Hunting skill for oauth vulnerabilities. Built from 20 public bug bounty reports. Use when hunting oauth on any target.
 sources: github, hackerone_public, salt_labs, descope, detectify_labs, harel_research
-report_count: 22
+report_count: 23
 ---
 
 ## Crown Jewel Targets
@@ -148,6 +148,16 @@ https://legit.com/logout?next=https://evil.com
 https://legit.com%2F@evil.com
 https://legit.com%252F..%252F..evil.com
 ```
+
+### Hostname-only redirect_uri validation: scheme and parser gaps
+If the provider only checks `new URL(redirect_uri).hostname`, scheme, path and query are attacker-controlled. Two checks (source: https://blog.voorivex.team/is-hostname-validation-enough-unusual-oauth-attack-vectors):
+```
+# 1. Non-web scheme accepted (e.g. android-app://, intent://) -> code lands in a mobile fallback URL
+#    Signal: `state` reflected unencoded in Location next to the code; Chrome Android follows intent fallback URLs
+# 2. Backslash parser differential: WHATWG ends host at "\", RFC 3986 does not
+https://legit.com\@evil.com/cb   # validator (WHATWG) sees legit.com; Safari's Location parser may route to evil.com
+```
+Test: `curl -i` the authorize request (no redirect following), inspect whether `\` and the scheme pass raw in `Location`, then confirm in the real target browser (Safari / Chrome Android). Same rule as below: browser-verify before claiming ATO.
 
 ### State CSRF Test
 ```bash

@@ -327,6 +327,14 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
 
+## Response Header Injection → Persistence (CRLF chains)
+When a CRLF / header-injection primitive exists, the cache- and browser-policy headers it can set turn a reflected bug into a persistent one (source: https://portswigger.net/research/response-header-injection). Probe whether CR, LF or bare LF is filtered (bare LF works in Firefox over HTTP/1.1 only; H2/H3 reject newlines), then pick a goal:
+- `Cache-Control` + `No-Vary-Search` (Chrome): response is cached across query strings/restarts → reflected XSS becomes persistent for that path (cross-site navigations only).
+- `Content-Encoding`: browser decompresses after the server escaped the body → XSS despite correct escaping.
+- `Clear-Site-Data` + `Set-Cookie` (HTTPS): wipe state then plant an attacker session → fixation / login CSRF.
+- `Content-Security-Policy-Report-Only` (`report-sample`), Trusted Types report-only, `NEL` + `Report-To`: leak inline script snippets, DOM-sink strings or every request URL (tokens in query strings) to an external collector, long-lived (`max_age` very large).
+Many behaviours are browser-specific; verify in the named browser. Complements `hunt-http-smuggling` (CRLF → desync) and `hunt-xss`.
+
 ---
 
 ## Related Skills & Chains
