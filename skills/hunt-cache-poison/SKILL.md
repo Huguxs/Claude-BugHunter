@@ -2,7 +2,7 @@
 name: hunt-cache-poison
 description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -326,6 +326,14 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Payload: origin-vs-cache delimiter/normalization disagreements (e.g. encoded path segments and static-suffix tricks) that cause the cache to store a dynamic/authenticated response under a static-looking key
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
+
+8. **Gareth Heyes (PortSwigger) — "What damage can you do with response header injection?"** ([PortSwigger Research](https://portswigger.net/research/response-header-injection), 2026-12-17)
+    - Subclass: a header-injection primitive (CRLF, or bare `\n` on HTTP/1.1 in Firefox) escalated into cache-based persistence and client-side side channels
+    - Cache signal: injecting `No-Vary-Search` with a `max-age` makes Chrome reuse one cached response across query strings, so a reflected XSS on a path replays for later cross-site visits (client-side cache, not CDN)
+    - Persistence signal: injected `NEL` + `Report-To` with a huge `max_age` and `success_fraction=1.0` turns the victim browser into a long-lived request logger (full URLs incl. query-string tokens)
+    - Also test: `Reporting-Endpoints` with report-only CSP/Trusted Types to leak inline-script prefixes and DOM sink data without XSS; `Clear-Site-Data` + `Set-Cookie` for session fixation
+    - Root cause: header values are reflected unsanitised, and the impact of the injected header is underrated at triage; report the chain, not the bare injection
+    - Cross-ref: `hunt-xss` (reflected→persistent), `hunt-session` (fixation), `hunt-http-smuggling` (CRLF desync)
 
 ---
 
