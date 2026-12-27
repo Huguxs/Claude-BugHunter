@@ -253,6 +253,14 @@ Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Acces
 - Bypass: Check if CDN respects this header (some CDNs ignore it if an admin has overridden cache rules globally)
 - Bypass: Find adjacent cacheable endpoints that reflect the same sensitive data
 
+**Defense: Response-header override parameters on storage-backed URLs (S3-style `response-content-type` etc.)**
+- Signal: a proxy/CDN signs object-store reads itself and forwards client query params that override response headers (Content-Type, Content-Disposition; some providers reflect any `response-*` param as a raw header).
+- Impact: a JS file served as HTML, a download rendered inline, header-injection-like effects (Refresh redirect, length/encoding overrides). If the override param is not in the cache key, the modified response is cached and served to other users.
+- Test: add override params to a static asset URL, compare headers, then request the clean URL and look for `X-Cache: HIT` with the modified headers. Source: https://portswigger.net/research/pwned-as-intended
+
+**Defense: Reflected XSS "only" fires for the attacker's own request**
+- Chrome-specific amplifier: if you control response headers (header injection), `No-Vary-Search` plus a long `Cache-Control` makes the browser's disk cache serve the injected response for any query string on that path, turning reflected XSS into a persistent one for that victim. The cache key also depends on whether the navigation was cross-site, so test via a cross-site link. Source: https://portswigger.net/research/response-header-injection
+
 ---
 
 ## Gate 0 Validation
