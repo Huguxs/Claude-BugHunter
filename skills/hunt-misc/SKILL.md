@@ -2,7 +2,7 @@
 name: hunt-misc
 description: Hunting skill for misc vulnerabilities. Built from 225 public bug bounty reports. Use when hunting misc on any target.
 sources: github, hackerone_public
-report_count: 225
+report_count: 226
 ---
 
 ## Crown Jewel Targets
@@ -320,6 +320,15 @@ When you confirm a misc primitive at A, **immediately** ask: what state-machine,
 - `hunt-saml` — Chain 4
 - `hunt-subdomain` — Chain 6
 - `hunt-ato` — Chains 1, 2, 5, 6 (all terminal-impact paths)
+
+### Header-injection impact escalation (PortSwigger, 2026)
+
+Source: https://portswigger.net/research/response-header-injection — a single injectable response header is rarely "low". Once you have CR/LF (or bare LF — Firefox splits on it, so CRLF-only filters miss it; HTTP/1.1 only), escalate by header:
+- `Content-Encoding` / `Content-Type` (duplicate or charset) — decoder leniency can defeat body escaping → XSS.
+- `Clear-Site-Data` + `Set-Cookie` — wipes storage, enabling session fixation.
+- `Reporting-Endpoints`/`Report-To` + `*-Report-Only` CSP, Trusted Types or `NEL` — exfiltrates script samples, DOM sink strings, or full request URLs (tokens in query strings); NEL persists across restarts.
+- `Link` (Firefox) — CSS injection; `No-Vary-Search` — see `hunt-cache-poison`.
+Report the highest demonstrated chain, not the bare injection.
 
 ---
 

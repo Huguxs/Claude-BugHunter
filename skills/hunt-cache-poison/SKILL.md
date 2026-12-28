@@ -2,7 +2,7 @@
 name: hunt-cache-poison
 description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 10
 ---
 
 ## Crown Jewel Targets
@@ -326,6 +326,13 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Payload: origin-vs-cache delimiter/normalization disagreements (e.g. encoded path segments and static-suffix tricks) that cause the cache to store a dynamic/authenticated response under a static-looking key
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
+
+8. **PortSwigger Research — Storage response-override params + `No-Vary-Search` persistence** ([Weaponizing documentation at scale](https://portswigger.net/research/pwned-as-intended), [Response header injection](https://portswigger.net/research/response-header-injection))
+    - Subclass: unkeyed override input at the storage/CDN layer, and header-injection-driven cache persistence
+    - Pattern A: object-storage backends (S3-style) accept `response-content-type` / `response-content-disposition` / `response-cache-control` query params. These should require signed requests, but a front proxy that signs anonymously and forwards them lets anyone re-type a static file (e.g. JS served as `text/html`) or force inline rendering of an upload. If the CDN cache key ignores those params, the altered response is served to other users. Test: add override params to storage-backed URLs, look for changed headers and a cache HIT carrying them.
+    - Pattern B: an injected `No-Vary-Search` header (Chrome) plus a long max-age makes the cached copy match any query string on that path, turning a reflected XSS into a persistent one for visitors arriving cross-site.
+    - Root cause: override params / injected headers are not part of the cache key, and the cache trusts them.
+    - Year: 2026 — research, no single bounty
 
 ---
 
