@@ -2,7 +2,7 @@
 name: hunt-host-header
 description: "Hunt Host Header Injection — password reset poisoning → ATO, web cache poisoning via unkeyed Host/X-Forwarded-Host, routing-based SSRF (Host picks upstream → cloud metadata/internal services), path-override SSRF/ACL-bypass (X-Original-URL/X-Rewrite-URL), OAuth redirect_uri/issuer poisoning, and absolute-URL link poisoning in emails. High to Critical when it reaches ATO or mass cache poisoning. Built on public Host-header research (PortSwigger 'Practical web cache poisoning' + James Kettle, and the classic password-reset-poisoning class). Use on any forgot-password flow, CDN/reverse-proxy-fronted app, OAuth/OIDC endpoint, or absolute-URL-in-email feature."
 sources: portswigger_research, hackerone_public
-report_count: 16
+report_count: 17
 ---
 
 # HUNT-HOST-HEADER — Host Header Injection
@@ -263,3 +263,12 @@ not merely reflected.
 - Cache poisoning → mass XSS/redirect (shared key proven): High
 - Path-override → internal/admin reach: High
 - Reflected only, uncacheable, not in email, no internal reach: Low / informational
+
+## Trusted internal headers & documented debug/override features
+Source: Zakhar Fedotkin, "Pwned as intended: weaponizing documentation at scale" ([PortSwigger Research](https://portswigger.net/research/pwned-as-intended), 2026-12-12). Paraphrased.
+
+- **Docs-driven hunt**: read vendor docs of the proxy/CDN/storage layer in front of `target.com` and test every warning ("internal use only", "must be signed") for missing enforcement. Mine header/parameter names (Param Miner, public-code frequency lists) and diff responses.
+- **Internal-header trust**: if the proxy sees an upstream proxy's IP instead of the real client, it may classify you as internal and stop stripping internal headers (e.g. Envoy `x-envoy-*`) → retry amplification, backend enumeration via timing, blind XSS on admin stats pages. Probe by sending internal-only headers through the public edge.
+- **Response-override parameters** on storage proxies (`response-content-type`, any `response-*` → header): turn a benign file into HTML (XSS with a gadget), `Refresh` open redirect; check whether the cache key ignores them (then it is cached for others).
+- **Debug directives** (e.g. a `Pragma`-style debug request header) leaking internal variables/tokens/stack traces; stack traces can reveal URL concatenation → SSRF via URI-credential (`@`) tricks. Chain low-severity leaks before reporting.
+- See `hunt-cache-poison` (cached overrides) and `hunt-ssrf` (validation bypass).

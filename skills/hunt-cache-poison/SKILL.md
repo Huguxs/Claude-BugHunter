@@ -1,8 +1,8 @@
 ---
 name: hunt-cache-poison
-description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
+description: Hunting skill for cache poison vulnerabilities. Built from 11 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -326,6 +326,12 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Payload: origin-vs-cache delimiter/normalization disagreements (e.g. encoded path segments and static-suffix tricks) that cause the cache to store a dynamic/authenticated response under a static-looking key
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
+
+8. **Gareth Heyes (PortSwigger) — "What damage can you do with response header injection?"** ([PortSwigger Research](https://portswigger.net/research/response-header-injection), 2026-12-17)
+    - Subclass: a single injectable response header (CRLF/bare-LF in a redirect or reflected value) escalated well beyond "low" using browser-side header features
+    - Technique (paraphrased): `No-Vary-Search` (Chrome) makes a cached response match any query string for the path, so a reflected XSS behaves like a stored one; `Reporting-Endpoints` + report-only CSP/Trusted Types exfiltrates inline script and request URLs silently; `NEL`/`Report-To` leaves a long-lived request logger; `Clear-Site-Data` before a pre-login session ID enables fixation (Safari); `Link` loads attacker CSS (Firefox); `Content-Encoding`/`Content-Type` overrides defeat HTML escaping
+    - Filter bypass: Firefox accepts a bare `\n` as header delimiter on HTTP/1.1, so CRLF-only filters miss it (HTTP/2/3 reject newlines in values)
+    - Hunt signal: `%0a`/`%0d` in params that reach `Location` or other headers; unexpected `NEL`, `Report-To`, `No-Vary-Search`, long `max-age` on user-influenced dynamic pages. Cache partitioning limits poisoning to cross-site entry points — verify from a second client.
 
 ---
 
