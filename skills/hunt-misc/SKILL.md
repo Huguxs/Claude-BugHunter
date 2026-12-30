@@ -1,8 +1,8 @@
 ---
 name: hunt-misc
-description: Hunting skill for misc vulnerabilities. Built from 225 public bug bounty reports. Use when hunting misc on any target.
+description: Hunting skill for misc vulnerabilities. Built from 226 public bug bounty reports. Use when hunting misc on any target.
 sources: github, hackerone_public
-report_count: 225
+report_count: 226
 ---
 
 ## Crown Jewel Targets
@@ -331,3 +331,14 @@ When you confirm a misc primitive at A, **immediately** ask: what state-machine,
 - **`hunt-ato`** — Most misc auth bugs end at account takeover. Chain primitive: signature-stripping / NameID injection + `hunt-ato` Path 6 (JWT/SAML manipulation) → admin ATO across enterprise.
 - **`security-arsenal`** — Load the SAML Raider payload pack, the session-revocation probe checklist, and the Always-Rejected list (rate-limiting on auth, theoretical issues, user enumeration without sensitive PII).
 - **`triage-validation`** — Apply the 7-Question Gate plus the Body-Diff Rule: misc bugs are the highest-N/A category — a state desync claim needs a concrete cross-tenant read or admin-action PoC, not just "the API let me call it".
+## Header Injection Impact Escalation (PortSwigger, Dec 2026)
+
+Source: https://portswigger.net/research/response-header-injection — a reflected value in a response header is often closed as low; these primitives raise it. Cross-reference `hunt-cache-poison`, `hunt-xss`, `hunt-session`.
+
+- **Filter bypass:** if only CRLF is blocked, try a bare `\n` (Firefox splits header lines on LF). HTTP/1.1 only; HTTP/2/3 reject newlines in values.
+- **Session fixation:** inject `Clear-Site-Data` (wipe cookies/storage) plus `Set-Cookie` with an attacker-known session. Ordering between the two is unreliable — use two responses if needed.
+- **Persistent XSS via cache:** inject `No-Vary-Search` so a cached response matches any query string on that path; a reflected XSS on the same path then fires for later visitors (Chromium).
+- **Data exfil via report-only policies:** injected CSP `report-sample`, Trusted Types report-only, or Connection-Allowlist report-only send script snippets, DOM-sink strings or outbound URLs to an attacker endpoint without blocking the page.
+- **Persistent logging:** `NEL` + `Report-To` with `success_fraction: 1.0` logs every URL (tokens in query strings) of the origin until cleared (HTTPS only).
+- **Bypass HTML escaping:** inject `Content-Encoding` so the browser decodes attacker-supplied compressed bytes (brotli/deflate) AFTER server-side escaping; or inject a charset (e.g. ISO-2022-JP) or a second `Content-Type` (Chrome uses the last parsable one). `Link` header to a `data:` stylesheet gives CSS injection in Firefox.
+- **Triage:** report the chained impact (fixation, stored-XSS-via-cache, token logging), not the bare injection.
