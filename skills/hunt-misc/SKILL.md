@@ -114,6 +114,14 @@ curl -v "https://target.com/redirect?url=https://evil.com%0d%0aSet-Cookie:%20ses
 curl -v "https://shop.myshopify.com/login?return_to=%0d%0aContent-Type:%20text/html%0d%0a%0d%0a<script>alert(1)</script>"
 ```
 
+**Response-header injection escalation (browser-side, not just CRLF):**
+Source: https://portswigger.net/research/response-header-injection (PortSwigger, 2026-12-17; paraphrased)
+- Filter blocks CRLF only? Try a bare `\n` (some browsers split on lone LF; HTTP/1.1 only, h2/h3 reject newlines).
+- Reflected `Content-Encoding` makes the browser decompress the body — HTML-escaped output can decode into live markup; a duplicate `Content-Type` can flip the body into an HTML/odd-charset context.
+- Persistence without XSS: injected `NEL` + `Report-To` (huge `max_age`, `success_fraction=1`) makes the victim's browser report every request URL (incl. tokens) to an attacker endpoint, surviving restarts; report-only `Content-Security-Policy`/Trusted-Types headers can leak inline-script samples and sink strings.
+- `Clear-Site-Data` + `Set-Cookie` => session fixation; `No-Vary-Search` + cache lifetime => reflected-to-stored XSS (see `hunt-cache-poison`).
+- Signal: user input reflected in any response header, or unexpected `Link`/`NEL`/`Report-To` headers. Report impact as the chain, not "header injection".
+
 **Privilege escalation via invitation bypass:**
 ```bash
 # Accept invitation without email verification

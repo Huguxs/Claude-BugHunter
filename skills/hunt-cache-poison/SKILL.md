@@ -253,6 +253,13 @@ Add `Origin` to the unkeyed-header set. Test whether it is reflected into `Acces
 - Bypass: Check if CDN respects this header (some CDNs ignore it if an admin has overridden cache rules globally)
 - Bypass: Find adjacent cacheable endpoints that reflect the same sensitive data
 
+**Defense: Signed storage URLs / edge debug features behind a shared cache**
+Source: https://portswigger.net/research/pwned-as-intended (PortSwigger, 2026-12-12; paraphrased)
+- Proxy signs object-store GETs and forwards `response-content-type` / `response-content-disposition` (S3-style) query params: serve an uploaded JS/text object as HTML => XSS; if those params are not in the cache key, the overridden response gets cached for everyone. Some S3-compatible stores reflect any `response-*` header (redirects, length/transfer headers).
+- Edge debug directives (e.g. `Pragma` debug values, trace/debug tokens) reachable from the internet can leak config variables, origin hostnames, or secrets in response headers — grep response headers for credential-like values.
+- Internal `X-Envoy-*` control headers are trusted when the proxy sees a private client IP: probe for timeout/retry/stat-name headers (enumeration, amplification, blind XSS in admin stats pages).
+- Injected `No-Vary-Search` (see `hunt-misc` response-header injection) lets a cached reflected-XSS response serve for any query string.
+
 ---
 
 ## Gate 0 Validation
