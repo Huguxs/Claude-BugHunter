@@ -2,7 +2,7 @@
 name: hunt-http-smuggling
 description: "Hunt HTTP request smuggling (CL.TE, TE.CL, H2.CL, H2.TE). Cause: front-end proxy and back-end server disagree on where one request ends and the next begins (Content-Length vs Transfer-Encoding header parsing inconsistency). CL.TE: front-end uses CL, back uses TE → smuggle by sending TE: chunked but with body that fits CL count. TE.CL: opposite. H2.CL: HTTP/2 downgrade, smuggle CL into HTTP/1.1 back-end. Detection tools: Burp HTTP Request Smuggler extension, smuggler.py, h2csmuggler. Confirm: time-delay technique (smuggled GET with 30s timeout) — if front-end returns slow on next victim request, smuggling works. Validate: cache poisoning chain (smuggle request that gets cached for victim), credential theft (smuggle X-Forwarded-For override that captures next user's cookies), bypass auth (smuggled internal-path request). Real paid examples from major CDN deployments. Use when hunting H1 paid programs running CDN+origin stacks, when targeting load balancer / WAF bypass."
 sources: hackerone_public, cve_database, portswigger_research, public_research
-report_count: 12
+report_count: 13
 ---
 
 ## 17. HTTP REQUEST SMUGGLING
@@ -72,6 +72,27 @@ Tools that send HTTP/2 raw frames (Burp Pro's HTTP Request Smuggler extension, `
 
 ### Mass credential harvesting — the "collector gadget"
 The highest-impact smuggling outcome needs no per-victim interaction. Instead of blindly poisoning the queue, smuggle a request aimed at a **back-end handler that echoes the full request** — a search endpoint that reflects headers, or a redirect that mirrors the request line. The next victim's headers (`Cookie`, `Authorization`, `X-Access-Token`) get attributed to your smuggled request, and the reflecting handler returns them **in a response you read**. Repeated on a busy keep-alive socket, this harvests live credentials from arbitrary users at scale — and it works even through a CDN (Akamai/Cloudflare) when the CDN↔origin hop desyncs. Chains to `hunt-ato`.
+
+---
+
+## Response Header Injection (CRLF) — escalation paths
+
+Source: PortSwigger Research, "What damage can you do with response header injection?" (Dec 2026) — https://portswigger.net/research/response-header-injection. Use when user input is reflected into a response header (redirect `Location`, `Set-Cookie`, custom headers) and a separator can be injected.
+
+**Injection notes**
+- Filters that only block `\r\n` can miss a bare `\n` (`%0a`): Firefox accepts LF alone as a header terminator. HTTP/1.1 only — HTTP/2 and 3 reject newlines in header values, so test the HTTP/1.1 path.
+- Chrome joins duplicate `Content-Type` headers and uses the last parseable one; unclosed quotes/charset tricks can swallow or override the server's type.
+
+**Impact chains beyond "set a cookie"**
+| Injected header | Effect |
+|---|---|
+| `Content-Encoding` (br/deflate) + crafted compressed body | Browser decompresses after server-side HTML escaping → escaped reflection becomes executable HTML (XSS past encoding) |
+| `No-Vary-Search` + cache lifetime | Reflected XSS cached across query strings (→ `hunt-cache-poison`) |
+| `Clear-Site-Data` then `Set-Cookie` | Wipe state, plant a pre-login session cookie → session fixation / login CSRF if the app does not rotate IDs |
+| `Reporting-Endpoints` + report-only CSP / Trusted Types | Browser sends page data, inline-script snippets and full URLs (incl. query tokens) to an attacker endpoint without breaking the page |
+| `NEL` with long `max-age`, success sampling | One response makes the browser report every request URL to the origin (tokens in URLs) until cleared |
+
+**Signals:** `%0a`/`%0d%0a` values echoed into headers; unexpected `Set-Cookie`/`Link`/`Content-Type` on redirects; unsolicited `Reporting-Endpoints`/`NEL`/`Report-To` after probing. Report the strongest demonstrable chain, not bare header injection.
 
 ---
 
