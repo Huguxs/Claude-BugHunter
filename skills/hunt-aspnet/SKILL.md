@@ -2,7 +2,7 @@
 name: hunt-aspnet
 description: Hunt ASP.NET-specific surface — ViewState deserialization (signed-only vs encrypted), machineKey recovery, dual-parser MAC-bypass anti-pattern, request-validator bypass, trace.axd/elmah.axd disclosure, load-balanced ViewState cross-node failures, SafeControl enumeration via reflection, customErrors mode=Off stack-trace leaks, classic Webforms .aspx/.asmx/.svc surface. Built for ASP.NET Webforms + WCF + SharePoint farms.
 sources: github, authorized-engagement
-report_count: 1
+report_count: 2
 ---
 
 ## Crown Jewel Targets
@@ -265,6 +265,24 @@ Before writing the report, confirm:
 ### Scenario C — trace.axd + elmah.axd both exposed on enterprise HR portal
 
 `trace.axd` 200 returns 50 most recent requests, including `Authorization: Bearer eyJ...` headers on API requests. `elmah.axd` 200 returns full error log with database connection-string in one of the exceptions. Reported severity: **Critical** (credentials in plaintext to anonymous internet).
+
+---
+
+## IIS / ASP.NET Framework Path-Confusion Chain (2026 research)
+
+Source: SLCyber "NemesIIS" writeup (https://www.slcyber.io/research/nemesiis-writeup) — pre-auth RCE from one request by chaining URL-interpretation mismatches between IIS (native) and ASP.NET (managed). Patched in the December 2026 Microsoft cycle; in-the-wild exploitation was reported, so expect unpatched legacy hosts.
+
+**Chain, in short:**
+1. ASP.NET legacy path normalisation treats multi-dot segments as parent traversals; IIS sees them as plain names. The long-path fallback check only looks for one pattern, so very long paths slip past it.
+2. IIS strips cookieless-session tokens (`/(S(x))/`) natively; when a query string follows a `..` segment its saved offset is not adjusted, so query bytes land in the path and traversal reaches ASP.NET unchecked.
+3. The mismatch can map a static-handler request onto a dynamic `.aspx` on disk (source disclosure), and the invalid-character check runs on the normalised path, so `:` and length limits can be dodged.
+4. The requested file name is written unescaped into generated VB source as a debug directive; Unicode look-alike quotes / line separators (U+2028) break out of it → code injection at page compile time, in a default `.aspx` that compiles as VB.
+
+**Preconditions:** IIS + ASP.NET Framework 4.x, cookieless token processing on (default), legacy path handling (apps targeting < 4.6.2), default `maxUrlLength` 260 and the stock file present.
+
+**Signals / triage:** `Server: Microsoft-IIS` with `X-AspNet-Version` < 4.6.2 targets; `(S(...))`/`(X(...))` tokens tolerated in paths; odd `...` or `\..\` handling and long-URL differences between 200/404/400. Only test on in-scope hosts and stop at a non-destructive proof (e.g. source disclosure or harmless marker), never run payloads beyond what the program permits.
+
+**Lesson to reuse:** when two components parse the same URL (IIS ↔ ASP.NET, CDN ↔ origin), fuzz delimiters, dot-runs, session-token wrappers and Unicode punctuation at each layer boundary.
 
 ---
 

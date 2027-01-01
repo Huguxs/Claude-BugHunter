@@ -2,7 +2,7 @@
 name: hunt-cache-poison
 description: Hunting skill for cache poison vulnerabilities. Built from 10 public bug bounty reports including X-Forwarded-Host poisoning, X-HTTP-Method-Override / GCS cache, reflected→stored XSS via cache, classic Omer-Gil Web Cache Deception, Cloudflare Cache Deception Armor bypass, session-token cache deception, Akamai hop-by-hop smuggling → server-side edge poisoning, and Kettle's 2024 path-normalization WCD against Cloudflare/Fastly/GCP. Host/X-Forwarded-Host injection that reaches app logic (reset-link poisoning, routing SSRF, OAuth issuer) is owned by hunt-host-header; this skill owns the case where the poisoned response is CACHED and served to other users. Use when hunting cache poisoning, Web Cache Deception, CDN-fronted apps.
 sources: github, hackerone_public, portswigger_research, omergil_research, youstin_research
-report_count: 8
+report_count: 9
 ---
 
 ## Crown Jewel Targets
@@ -326,6 +326,16 @@ The following real, verified bug-bounty / coordinated-disclosure cases extend th
     - Payload: origin-vs-cache delimiter/normalization disagreements (e.g. encoded path segments and static-suffix tricks) that cause the cache to store a dynamic/authenticated response under a static-looking key
     - Root cause: cache and origin disagree on how to normalize/parse the URL path, so the cache key does not match the resource the origin actually served
     - Year: 2024 — coordinated CDN-vendor disclosure; methodology research (no single bounty), PortSwigger Top-10 Web Hacking Techniques 2024 entry
+
+8. **PortSwigger Research — "Pwned as intended" (Dec 2026): documented features abused at the edge** ([PortSwigger Research](https://portswigger.net/research/pwned-as-intended))
+    - Subclass: cache key omits a parameter that changes the response. Example pattern: a proxy that signs object-storage (S3-style) GET requests with its own credentials and forwards client query params, so `response-content-type` / `response-content-disposition` style override parameters let an attacker turn a non-HTML file into HTML (XSS), force inline rendering, or inject redirect-style headers; if the cache key ignores those params, the altered response is served to everyone requesting the clean URL
+    - Hunt signal: object-storage URLs or proxies where adding `response-*` params changes headers; compare `X-Cache`/`Age` between keyed and "unkeyed" variants; debug request directives (e.g. Pragma-style CDN debug) and internal-only headers reachable from the internet (retry/trace headers on Envoy-like proxies)
+    - Root cause: signing/forwarding proxy trusts client-controlled params; cache key does not include response-shaping inputs
+    - Year: 2026 — methodology research, no single bounty
+
+9. **PortSwigger Research — "What damage can you do with response header injection?" (Dec 2026)** ([PortSwigger Research](https://portswigger.net/research/response-header-injection))
+    - Cache-relevant primitive: an injected `No-Vary-Search` header with a cache lifetime can make a response cached across query strings, turning reflected XSS into persistent; effect depends on navigation origin because of cache partitioning. See `hunt-http-smuggling` (Response Header Injection section) for the injection primitives.
+    - Year: 2026
 
 ---
 
