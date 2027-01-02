@@ -281,6 +281,10 @@ An attacker discovered that the Linkpop affiliate link service would cache respo
 
 ---
 
+### Header-injection-driven poisoning: browser-side `No-Vary-Search` (research note)
+
+When CR/LF (or bare LF on HTTP/1.1) is injectable into a response header on a path that ALSO has a reflected XSS, inject `No-Vary-Search: params` plus a long `Cache-Control: max-age`. Chrome then reuses the poisoned cached response for that path under *any* query string, so the reflected XSS fires for later visits without the payload in the URL (effectively stored, in the victim's own browser cache; the cache key includes cross-site navigation state, so it mainly hits visits arriving from other sites). Confirm the injected headers are honoured by a second clean request in the same browser profile. Complements CDN poisoning; needs no shared cache. Related escalations from the same research (report-only CSP/Trusted Types/NEL via `Reporting-Endpoints`) are data-exfil primitives — see hunt-xss. Source: https://portswigger.net/research/response-header-injection
+
 ## Disclosed Report Citations (2017-2024)
 
 The following real, verified bug-bounty / coordinated-disclosure cases extend this skill. Spans the two major families: cache **poisoning** (attacker influences a cached response served to victims) and cache **deception** (attacker tricks the cache into storing a victim's private response).
